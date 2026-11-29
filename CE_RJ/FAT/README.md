@@ -6,8 +6,10 @@ houver, são indicadas no texto com `[CE]` ou `[RJ]`. O detalhamento de cada tra
 [procedimento](1-Entrega/procedimentos/PROCEDIMENTO_PXQ.md). Milestones, pendências e decisões ficam em
 [`sessions.md`](sessions.md).
 
-O contexto, o objetivo e o embasamento regulatório são os de SP (README de SP, seções 0 a 3, cópia em
-`../docs/referencias/`) e não são repetidos aqui. Esta documentação registra só o que muda.
+O contexto e o objetivo são os de SP (README de SP, seções 0 a 2, cópia em `../docs/referencias/`) e não são
+repetidos aqui. O embasamento regulatório, comum a SP, CE e RJ, está em
+[`CONTEXTO_REGULATORIO.md`](../../common/contexto_regulatorio/CONTEXTO_REGULATORIO.md). Esta documentação
+registra só o que muda.
 
 Valores monetários em milhões de reais (MR$), energia em MWh e demanda em MW.
 
@@ -94,7 +96,9 @@ Nenhuma versão publicada.
 
 ## 3. Embasamento regulatório
 
-O mesmo de SP ("p_x_q\SP\BW\README.md", seção 3). Abaixo, o que é específico de CE e RJ: os atos de cada vigência.
+Comum a SP, CE e RJ, em [`CONTEXTO_REGULATORIO.md`](../../common/contexto_regulatorio/CONTEXTO_REGULATORIO.md)
+(normas vigentes, efeito de cada uma no cálculo e inventário dos arquivos). Abaixo, o que é específico de CE e
+RJ: os atos de cada vigência.
 
 | Distribuidora | Vigência | PCAT | REH | Período |
 |---|---|---|---|---|
@@ -199,3 +203,14 @@ Ainda não realizada.
 ## 6. Pendências
 
 Ver [`sessions.md`](sessions.md).
+
+## 7. Pontos a revisar em breve
+
+Mudanças da Lei 15.269/2025 que ainda não afetam o cálculo, mas vão exigir revisão. Detalhe no
+[contexto regulatório](../../common/contexto_regulatorio/CONTEXTO_REGULATORIO.md), seção 10.
+
+| Ponto | Quando | O que revisar |
+|---|---|---|
+| Mercado livre na baixa tensão (Lei 9.074/1995, art. 15, § 17) | Industriais e comerciais até 25/11/2027; demais consumidores até 25/11/2028, depois de cumpridos os requisitos da lei | Hoje os livres são do grupo A. Com livres no grupo B, rever a classificação dos livres (passo 4c: APE e fonte incentivada pela tarifa aplicada), a 1ª passada, a separação TUSD/TE (o livre paga só a TUSD) e a conferência do desconto contra o `SUBSCARFI`. Acompanhar também as tarifas separadas para os ambientes livre e regulado, que a lei exige antes da abertura e podem mudar a tabela de tarifas. |
+| Encargo de sobrecontratação ou exposição involuntária (Lei 9.074/1995, art. 15-D) | Depende de regulamentação da ANEEL | Se vier como item da tarifa homologada: incluir a coluna em `common/3-Py/extrai_pcat.py` e na tabela comum `common/tbl/tarifas/tarifa_long.csv`, definir a família do item e o grupo no de-para do layout Receita Faturada. |
+| ECR: Encargo Complementar de Recursos (REN 1.000/2021, art. 310-A, incluído pela REN 1.176/2026) | A partir de 2027 | O ECR reduz o desconto de fonte incentivada e o benefício da GD II e III. Verificar como aparece na base SAMP (coluna própria ou dentro do desconto `SUBSCARFI`) e ajustar a conferência do desconto e a 1ª passada. |

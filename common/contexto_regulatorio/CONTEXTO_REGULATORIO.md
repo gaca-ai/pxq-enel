@@ -1,8 +1,8 @@
 # Contexto regulatório do P × Q (SP, CE e RJ)
 
-Resumo das normas que determinam como a receita faturada é aberta por item tarifário. Junta o embasamento
-regulatório de SP (`SP/BW/README.md`, seção 3) e o contexto da geração distribuída
-([`README_GD.md`](README_GD.md)). Vale para as três distribuidoras, salvo indicação.
+Resumo das normas que determinam como a receita faturada é aberta por item tarifário. É a fonte única do
+embasamento regulatório do P × Q: os READMEs de SP (`SP/BW/README.md`) e de CE e RJ (`CE_RJ/FAT/README.md`)
+apontam para cá. Vale para as três distribuidoras, salvo indicação (`[SP]`, `[CE]`, `[RJ]`).
 
 Valores em milhões de reais (MR$), energia em MWh, demanda em MW.
 
@@ -11,7 +11,7 @@ Arquivos locais: `common/contexto_regulatorio/`, uma pasta por tema (`ren_1000/`
 setor estão na seção 10; o inventário com links e a situação de cada arquivo, na seção 11.
 
 Revisão de 29/11/2026: seções 3, 4 e 7 atualizadas pela Lei 15.269/2025 e pela regulação posterior; seção 10
-incluída (Leis 9.427/1996, 9.074/1995 e 10.848/2004).
+incluída (Leis 9.427/1996, 9.074/1995 e 10.848/2004); seção 9 com o conteúdo do antigo `README_GD.md`.
 
 ---
 
@@ -29,7 +29,7 @@ Norma: PRORET Submódulo 7.1 (estrutura tarifária), aplicado no PCAT de cada pr
 | ENCARGOS | CDE, PROINFA, P&D, TFSEE, ONS, ESS/ERR e outros |
 | PERDAS | Perdas técnicas, não técnicas e da Rede Básica |
 | ENERGIA | Compra de energia e Angra |
-| RI | Receitas irrecuperáveis |
+| RI | Receitas irrecuperáveis (zero em SP) |
 | OUTROS | Subsídios e benefícios embutidos na tarifa |
 
 - Cada item tem quatro camadas: TA (tarifa de aplicação) = BE (base econômica) + CVA (Conta de
@@ -66,6 +66,8 @@ Regras para o P × Q:
   consumo para o consumidor que migrar para o mercado livre ou, se já livre, sobre o montante de uso que
   ampliar. Quem já tinha o desconto mantém sobre o montante contratado naquela data. Efeito esperado: o
   desconto deixa de crescer com novas migrações.
+- ECR a partir de 2027 (REN 1.000, art. 310-A, I): o encargo também reduz o desconto de fonte incentivada
+  (seção 9.3).
 - Impacto: a diferença entre a conta pela tarifa cheia e o faturado é absorvida só por Fio A e Fio B
   (1ª passada). A regra de cálculo não muda.
 
@@ -95,8 +97,10 @@ Normas revogadas:
 
 Regras para o P × Q:
 
-- O BW registra a isenção em linhas próprias, sem quantidade ("TUSD - Desconto Consumo" e o estorno
-  "Complemento Res. 166/05").
+- `[SP]`: o BW não identifica o APE; a isenção aparece em linhas próprias, sem quantidade ("TUSD - Desconto
+  Consumo" e o estorno "Complemento Res. 166/05").
+- `[CE]` `[RJ]`: sem marcação na base; o APE é identificado pela tarifa aplicada na energia fora ponta, igual à
+  tarifa APE do PCAT.
 - Impacto: abate somente os encargos da TUSD de energia dos livres do grupo A: CDE, PROINFA e CDE CONTAS
   (`TUSD_CDE_COVID`). Conferido em 29/11/2026: o notebook abate a diferença entre a tarifa do livre e a tarifa
   APE do PCAT, e a tarifa APE de SP zera exatamente `TUSD_CDE`, `TUSD_CDE_COVID` e `TUSD_PROINFA` (o `TUSD_PeD`
@@ -117,8 +121,13 @@ Normas: Lei 12.212/2010 e Lei 15.235/2025 (Tarifa Social e Desconto Social); REN
   receita com a redução, sem tributos e sem bandeiras. A isenção de encargos não é reembolsada.
 - Os PCATs anteriores à lei não trazem o Desconto Social; a tarifa é derivada da residencial sem os itens
   isentos (comprovado contra o Mercado Receita).
-- Impacto: no bloco 1, a Tarifa Social fica pela tarifa Baixa Renda sem a redução; a faixa gratuita é a
-  primeira etapa do bloco 2. O Desconto Social mantém as faixas no bloco 1.
+- A régua do reembolso é a tarifa da própria subclasse Baixa Renda, e não a residencial comum. A isenção de
+  encargos sai do mercado de rateio da cota da CDE, e o custo vai para os demais consumidores pela tarifa.
+- Impacto: os itens isentos são zerados para essas subclasses. No bloco 1, a Tarifa Social fica pela tarifa
+  Baixa Renda sem a redução; a faixa gratuita é a primeira etapa do bloco 2 e é a estimativa do valor
+  reembolsado. O Desconto Social mantém as faixas no bloco 1.
+- `[SP]`: o BW não informa quanto do consumo de cada cliente cai em cada faixa; a participação de cada faixa é
+  estimada pela própria receita faturada.
 - `[CE]` `[RJ]`: na base SAMP dos cativos, os subgrupos 69 e 70 (Desconto Social) ainda não são usados; o
   Desconto Social vem classificado nos subgrupos 67 e 68 (P21).
 
@@ -128,6 +137,13 @@ Norma: REN 1.000/2021, art. 173, § 2º. Quando a tarifa muda no ciclo, aplica-s
 Ti a tarifa de cada período, Pi seus dias e D os dias entre duas leituras.
 
 - Datas de reajuste: SP 4/07; RJ 15/03; CE 22/04 (em 2026, recálculo do CE a partir de 26/08).
+- `[SP]`: o peso de cada vigência vem do ciclo de leitura do lote. O BW traz o lote do cliente (`Conjunto de
+  Contrato`); o calendário de leitura dá a data de leitura e os dias de consumo de cada lote
+  (`SP/BW/tbl/calendario/`). Só os ciclos que contêm a data do reajuste misturam as duas vigências. Em 2026,
+  isso afeta as leituras de julho e agosto: a Média Tensão, lida no dia 1º, fatura julho inteiro pela tarifa
+  antiga; a Baixa Tensão de julho tem de 1 a 29 dias na tarifa antiga, conforme o lote. Refaturamento (REFAT)
+  e faturamento manual (CNR) ficam com a tarifa do mês: o REFAT exigiria o calendário e a tarifa do mês
+  original, para um efeito pequeno; o CNR não tem ciclo de leitura.
 - `[CE]` `[RJ]`: sem data da fatura original na base, a vigência do refaturamento é identificada pela tarifa
   implícita (vigências de 2022 a 2026); sem identificação, regra default (mês anterior) e lista de exceções.
 
@@ -154,38 +170,90 @@ Normas vigentes:
 Regras para o P × Q:
 
 - No cativo, o ERCAP já está na tarifa homologada (item `TE_ESSERR`) e entra no P × Q.
-- A cobrança direta aos livres do grupo A é feita pela CCEE e fica fora do P × Q.
-- O README de SP diz "proporcional à demanda máxima horária" citando o Decreto, art. 8º, § 3º. O Decreto
-  fala em consumo; o pico horário vem da REN 1.009 (art. 196-E). Corrigir a citação.
+- O ERCAP não tem preço nem quantidade próprios na fatura do cativo: é o rateio, feito pela CCEE, do custo da
+  reserva de capacidade.
+- A cobrança direta aos livres do grupo A é feita pela CCEE e fica fora do P × Q. `[SP]`: esse valor é obtido
+  do Mercado Receita do Sparta.
 
 ## 8. O que não é tarifa
 
 Tributos (ICMS, PIS/COFINS), bandeiras, energia reativa, ultrapassagem de demanda e substituição
-tributária não têm tarifa homologada por item e ficam fora do P × Q. Em CE e RJ, a diferença entre o
+tributária não têm tarifa homologada por item e ficam fora do P × Q. Tributos e bandeiras voltam no layout
+Receita Faturada, nas colunas próprias. Em CE e RJ, a diferença entre o
 total faturado e as colunas de receita, bandeira e tributos é tratada como UD/ER, por ora.
 
 ## 9. Geração distribuída (SCEE)
 
-Normas: Lei 14.300/2022 (Marco Legal da GD); REN 1.000/2021, Título II-A (arts. 655-A a 655-Z, inseridos
-pela REN 1.059/2023); PRORET 7.1 a 7.3 (componentes); PRODIST Módulos 3, 5 e 11. Histórico e fases em
-[`README_GD.md`](README_GD.md).
+Normas: Lei 14.300/2022 (Marco Legal da GD, `GD/`); REN 1.000/2021, Título II-A (arts. 655-A a 655-Z,
+inseridos pela REN 1.059/2023) e art. 310-A (ECR); PRORET 7.1 a 7.3 (componentes); PRODIST Módulos 3, 5 e 11.
 
-- SCEE: a energia injetada compensa o consumo do ciclo; a sobra vira crédito em kWh, válido por 60 meses,
-  usável em outras unidades do titular (autoconsumo remoto, geração compartilhada, EMUC).
-- Custo de disponibilidade (grupo B): 30, 50 ou 100 kWh (mono, bi ou trifásico).
+### 9.1 Normas da ANEEL sobre GD (2012 a 2026)
+
+Datas das RENs 1.059, 1.098 e 1.176 conferidas na REN 1.000 compilada.
+
+| Norma | Data | Escopo | Situação |
+|---|---|---|---|
+| REN 482/2012 | 17/04/2012 | Criou o SCEE e definiu micro e minigeração | Revogada pela REN 1.000 |
+| REN 517/2012 | 11/12/2012 | Primeiro ajuste da REN 482 (faturamento mínimo, PRODIST) | Revogada pela REN 1.000 |
+| REN 687/2015 | 24/11/2015 | Revisão da REN 482: modalidades remotas e compartilhadas, novos limites e prazos | Revogada pela REN 1.000 |
+| REN 786/2017 | 17/10/2017 | Teto da minigeração em 5 MW para todas as fontes renováveis | Revogada pela REN 1.000 |
+| REN 1.000/2021 | 07/12/2021 | Regra-mãe da distribuição; absorveu a REN 482 a partir de jan/2022 | Vigente |
+| REN 1.059/2023 | 07/02/2023 | Regulamenta a Lei 14.300 (Título II-A da REN 1.000) | Vigente (coberta pela REN 1.000 compilada) |
+| REN 1.098/2024 | 23/07/2024 | Estudos de inversão de fluxo de potência; dispensa para microgeração em autoconsumo local até 7,5 kW | Vigente (coberta pela REN 1.000 compilada) |
+| REN 1.176/2026 | 17/11/2026 | Regulamenta o ECR (arts. 310-A e 310-B da REN 1.000) | Vigente (coberta pela REN 1.000 compilada) |
+
+Em instrução na ANEEL (não conferido): minuta para coibir comercialização irregular e "unidades bateria" na
+geração compartilhada (Nota Técnica 184/2026-STD).
+
+### 9.2 Evolução por fases
+
+| Fase | Período | Normas | Marcos |
+|---|---|---|---|
+| 1. Criação | abr/2012 a fev/2016 | REN 482 e 517 | Compensação 1:1 em kWh (net metering), só autoconsumo local; micro até 100 kW, mini de 100 kW a 1 MW; créditos de 36 meses; compensação integral de TUSD e TE |
+| 2. Expansão | mar/2016 a dez/2021 | REN 687 e 786 | Autoconsumo remoto, geração compartilhada e EMUC (empreendimento com múltiplas unidades consumidoras); micro até 75 kW, mini até 5 MW; créditos de 60 meses |
+| 3. Consolidação | jan/2022 a fev/2023 | Lei 14.300 e REN 1.000 | Lei 14.300 de 06/01/2022; GD I para quem já existia ou protocolou acesso até 06/01/2023, com compensação integral até 31/12/2045 |
+| 4. Marco legal | fev/2023 a jul/2024 | REN 1.059 | GD II e GD III; mini até 3 MW (não despachável) ou 5 MW (despachável); TUSDg no grupo B quando a injeção supera o consumo; garantia de fiel cumprimento acima de 500 kW |
+| 5. Rede e subsídios | ago/2024 em diante | REN 1.098 e REN 1.176 | Inversão de fluxo (dispensas: sem injeção, microgeração compatível com o consumo, autoconsumo local até 7,5 kW); ECR a partir de 2027 |
+
+### 9.3 Regimes vigentes
 
 | | GD I | GD II | GD III |
 |---|---|---|---|
-| Enquadramento | Acesso solicitado até 06/01/2023 | A partir de 07/01/2023 (exceto GD III) | Minigeração acima de 500 kW, não despachável, em autoconsumo remoto ou compartilhada com titular acima de 25% |
-| Sobre a energia compensada | Compensação integral (TUSD e TE) até 31/12/2045 | Fio B escalonado: 15% (2023), 30% (2024), 45% (2025), 60% (2026), 75% (2027), 90% (2028) | 100% do Fio B + 40% do Fio A + TFSEE + P&D |
+| Enquadramento | Existente na publicação da Lei 14.300 ou acesso solicitado até 06/01/2023 (art. 26) | Acesso a partir de 07/01/2023, exceto GD III | Minigeração acima de 500 kW, não despachável, em autoconsumo remoto ou compartilhada com titular de 25% ou mais (art. 27, § 1º) |
+| Sobre a energia compensada | Compensação integral (TUSD e TE) até 31/12/2045 | Fio B sobre toda a energia compensada (art. 27): 15% (2023), 30% (2024), 45% (2025), 60% (2026), 75% (2027), 90% (2028) | 100% do Fio B + 40% do Fio A + P&D/EE e TFSEE, até 2028 |
+| Depois da transição | — | Regra do art. 17 (valoração de custos e benefícios) a partir de 2029; a partir de 2031 para acesso solicitado entre 07/01/2023 e 07/07/2023 (art. 27, § 2º) | Regra do art. 17 a partir de 2029 (mesma exceção do § 2º) |
 | Faturamento mínimo (grupo B) | Maior entre o consumo não compensado e o custo de disponibilidade | Consumo da rede + Fio B; o custo de disponibilidade só quando for maior (sem dupla cobrança) | Conforme o grupo |
+| ECR (a partir de 2027) | Só em distribuidoras com mercado inferior a 700 GWh/ano (não é o caso de SP, RJ e CE) | Sim | Sim |
 
-- Encargo Complementar de Recursos (ECR): criado pela Lei 15.269/2025; a partir de 2027, pode reduzir o
-  benefício de GD II, GD III e parte da GD I se os subsídios da GD na CDE passarem do teto.
-- `[CE]` `[RJ]`, o que a base SAMP mostra em out/2026 (RJ):
+- SCEE: a energia injetada compensa o consumo do ciclo; a sobra vira crédito em kWh, válido por 60 meses,
+  usável em outras unidades do titular.
+- Custo de disponibilidade (grupo B): 30, 50 ou 100 kWh (mono, bi ou trifásico).
+- ECR (Encargo Complementar de Recursos): criado pela Lei 15.269/2025 (Lei 10.438, art. 13, §§ 18 a 20). A
+  partir do orçamento da CDE de 2027, o que passar do teto de cada despesa é descontado do próprio benefício.
+  REN 1.000, art. 310-A: aplica-se aos beneficiários da fonte incentivada (art. 195), da GD II, da GD III e, só
+  em distribuidoras com mercado inferior a 700 GWh/ano, da GD I; com mudança de fator no ciclo, usa-se fator
+  proporcional aos dias (§ 1º).
+
+### 9.4 Onde está cada regra
+
+| Instrumento | Papel no faturamento da GD |
+|---|---|
+| REN 1.000, Título II-A | Regra de cálculo: ordem de compensação, Fio B da GD II, encargos da GD III, faturamento mínimo, TUSDg no grupo B, créditos expirados |
+| REN 1.000, art. 310-A | Aplicação do ECR |
+| PRORET Módulo 7 (7.1 a 7.3) | Componentes da TUSD (Fio A, Fio B, encargos, perdas) e da TE usadas na valoração da energia compensada |
+| PRODIST Módulo 11 | O que a fatura mostra do SCEE (injetada, compensada, saldo, créditos a expirar); não define cálculo |
+| PRODIST Módulo 5 | Medição bidirecional (canais de consumo e de injeção) |
+| PRODIST Módulo 3 | Conexão e estudo de inversão de fluxo (REN 1.098) |
+
+Até a REN 1.000, os procedimentos de acesso da GD estavam na seção 3.7 do Módulo 3 do PRODIST; hoje os ritos
+comerciais estão na REN 1.000, e o PRODIST trata da engenharia da rede e da fatura.
+
+### 9.5 O que as bases mostram
+
+- `[CE]` `[RJ]`, base SAMP em out/2026 (RJ):
   - `cons_*` é a energia líquida faturada, sem o mínimo; com crédito, o abatimento para no mínimo;
   - a parcela de Fio B da GD II fecha com a energia injetada (`enelativainjnaoseaplica`), e não com a
-    compensada (`energia_scee_fp`);
+    compensada (`energia_scee_fp`), embora a Lei 14.300 (art. 27) fale em energia compensada. Ponto aberto;
   - a separação GD I, II e III no `tipo_arquivo` não está correta (P3); há uma classificação suspeita pela
     receita em `CE_RJ/FAT/2-Checks/gd/`.
 - `[SP]`: o BW não identifica a instalação no SCEE nem a modalidade; o movimento de GD fica em CATIVO
@@ -235,7 +303,8 @@ Só o art. 26 interessa ao P × Q; o restante trata da ANEEL, das concessões e 
 | Art. 4º-D | A CCEE passa a se chamar Câmara de Comercialização de Energia (mesma sigla) | Nenhum |
 
 Resumo: nenhuma das três leis altera hoje a lógica do P × Q. Os pontos a acompanhar são a abertura do mercado
-livre na baixa tensão (livres no grupo B) e o encargo de sobrecontratação (possível item tarifário novo).
+livre na baixa tensão (livres no grupo B), o encargo de sobrecontratação (possível item tarifário novo) e o ECR
+a partir de 2027 (seção 9.3), que reduz o desconto de fonte incentivada e o benefício da GD II e III.
 
 ## 11. Inventário de normas
 
@@ -279,11 +348,3 @@ está na versão compilada local ou a baixar (a norma avulsa só serve para a mo
 | REN 786/2017 | Teto de 5 MW (revogada) | [ren2017786](https://www2.aneel.gov.br/cedoc/ren2017786.pdf) | Opcional (revogada) |
 | PRODIST Módulo 11 | O que a fatura mostra do SCEE | [PRODIST](https://www.gov.br/aneel/pt-br/centrais-de-conteudos/procedimentos-regulatorios/prodist) | Baixada (`prodist/`) |
 | PRODIST Módulos 3 e 5 | Conexão e medição da GD | [PRODIST](https://www.gov.br/aneel/pt-br/centrais-de-conteudos/procedimentos-regulatorios/prodist) | Opcional |
-
-Pontos a conferir em [`README_GD.md`](README_GD.md):
-
-- REN 1.098/2024: o README traz 31/07/2024; a REN 1.000 compilada cita "REN ANEEL 1.098, de 23.07.2024".
-- REN 1.176/2026 (ECR): número confirmado pela REN 1.000 compilada (art. 310-A, "Redação acrescida pela Resolução
-  Normativa nº 1176/2026").
-- GD II: o README fala em Fio B "sobre a energia injetada compensada"; na base do RJ, a cobrança fecha com a
-  energia injetada.

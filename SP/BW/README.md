@@ -160,150 +160,21 @@ GitHub, **Tags**, onde o código daquela versão pode ser baixado.
 
 ## 3. Embasamento regulatório
 
-Esta seção reúne as normas que determinam como cada parte da receita deve ser calculada. Cada
-regra abaixo tem um passo correspondente no notebook (seção 4).
+O embasamento regulatório é comum a SP, CE e RJ e fica em
+[`CONTEXTO_REGULATORIO.md`](../../common/contexto_regulatorio/CONTEXTO_REGULATORIO.md), com as normas
+vigentes, o efeito de cada uma no cálculo e o inventário dos arquivos. As referências "(3.x)" deste documento
+apontam para as seções daquele arquivo:
 
-### 3.1 Estrutura da tarifa: TUSD, TE, funções de custo e camadas
-
-**Norma:** PRORET Submódulo 7.1 (Procedimentos de Regulação Tarifária da ANEEL: estrutura
-tarifária das distribuidoras), aplicado anualmente no PCAT de cada distribuidora.
-
-A tarifa de fornecimento tem duas parcelas:
-
-- **TUSD** (Tarifa de Uso do Sistema de Distribuição) remunera o uso da rede.
-- **TE** (Tarifa de Energia) remunera a energia consumida.
-
-Cada parcela se divide em funções de custo, que o projeto agrupa em famílias:
-
-| Família | O que remunera |
-|---|---|
-| FIO A | Uso de ativos de terceiros: Rede Básica, conexão, transporte de Itaipu, uso de outras distribuidoras |
-| FIO B | Uso dos ativos da própria distribuidora (Parcela B) |
-| ENCARGOS | Encargos setoriais: CDE, PROINFA, P&D, TFSEE, ONS, ESS/ERR e outros |
-| PERDAS | Perdas técnicas, não técnicas e da Rede Básica |
-| ENERGIA | Compra de energia e Angra |
-| RI | Receitas irrecuperáveis (zero em SP; mantida para outras distribuidoras) |
-| OUTROS | Subsídios e benefícios embutidos na tarifa |
-
-Cada item tem quatro camadas:
-
-```
-TA (tarifa de aplicação) = BE (base econômica) + CVA (Conta de Compensação de Variação de Valores de Itens da Parcela A) + FIN (componentes financeiros)
-```
-
-**Impacto no cálculo:** a quantidade faturada é multiplicada item a item e camada a camada. Como
-todas as operações posteriores são multiplicações lineares, a identidade TA = BE + CVA + FIN se
-mantém do início ao fim.
-
-### 3.2 Cliente cativo e cliente livre
-
-**Norma:** regras do Ambiente de Contratação Livre. O consumidor livre ou especial compra a
-energia no mercado e se conecta em alta tensão.
-
-**Impacto no cálculo:**
-
-- O cliente cativo paga TUSD e TE à distribuidora.
-- O cliente livre paga só a TUSD: a energia é comprada de outro fornecedor.
-- Na base de SP, todos os clientes livres são do grupo A (alta tensão).
-
-### 3.3 Desconto de fonte incentivada
-
-**Normas:** REN ANEEL 1.031/2022 (que consolidou a REN 77/2004) e PRORET Submódulo 7.1, §38.
-
-- A resolução garante desconto de 50% a 100% na TUSD ao consumidor que compra energia de fonte
-  incentivada (PCH, solar, eólica, biomassa, cogeração qualificada).
-- O desconto nunca incide sobre a TE.
-- O PRORET determina que o percentual incide sobre a função de custo **TUSD Transporte**, que é
-  formada exclusivamente por **Fio A + Fio B**. Encargos e perdas não recebem desconto.
-
-**Impacto no cálculo:** para o cliente livre do grupo A, a diferença entre a conta pela tarifa
-cheia e o faturado é absorvida apenas por Fio A e Fio B.
-
-### 3.4 Autoprodutor por equiparação (APE)
-
-**Normas:** Lei 11.488/2007, art. 26, que equipara o consumidor a autoprodutor e o isenta de
-encargos setoriais como CDE e PROINFA sobre a energia autoproduzida. Na fatura, o benefício
-aparece como "TAR.REDUZIDA RES.ANEEL 166/05".
-
-**Impacto no cálculo:**
-
-- O BW não identifica o APE. A isenção aparece em linhas próprias, sem quantidade: "TUSD -
-  Desconto Consumo" e o estorno "Complemento Res. 166/05".
-- O processo usa essas linhas para abater **somente os encargos** da TUSD de energia dos clientes
-  livres do grupo A.
-
-### 3.5 Benefícios sociais: Tarifa Social e Desconto Social
-
-**Normas:**
-
-- Lei 12.212/2010 (Tarifa Social de Energia Elétrica).
-- Lei 15.235/2025 (Desconto Social).
-- REN ANEEL 1.000/2021, art. 179, § 1º (Tarifa Social) e § 4º (Desconto Social), na redação dada pela
-  REN ANEEL 1.147/2025.
-- PRORET Submódulo 7.1, §18 e §23 (itens isentos).
-
-| Benefício | Regra |
-|---|---|
-| Tarifa Social (Baixa Renda) | Até 80 kWh/mês, isenção total. Acima disso, tarifa B1 baixa renda. Isenção de CDE, PROINFA, CDE COVID e CDE GD. |
-| Desconto Social | Até 120 kWh/mês, tarifa residencial sem CDE, CDE COVID e CDE GD. Acima disso, tarifa residencial comum. |
-
-**Reembolso pela CDE (PRORET Submódulo 5.2, §81, §91, §129 e §130):**
-- Só a Tarifa Social é reembolsada à distribuidora. O valor é a diferença entre a receita pela tarifa
-  homologada B1 subclasse Baixa Renda e a receita com a redução, sem tributos e sem bandeiras.
-- A régua é a tarifa da própria subclasse Baixa Renda, e não a residencial comum.
-- A isenção de encargos (Baixa Renda e Desconto Social) não é reembolsada: o consumo isento sai do
-  mercado de rateio da cota da CDE, e o custo vai para os demais consumidores pela tarifa.
-
-**Impacto no cálculo:**
-
-- Os itens isentos são zerados para essas subclasses.
-- O BW não informa quanto do consumo de cada cliente cai em cada faixa. A participação de cada
-  faixa é estimada pela própria receita faturada.
-- No bloco 1, a Tarifa Social fica pela tarifa B1 subclasse Baixa Renda sem a redução; a faixa
-  gratuita estimada é a primeira etapa do bloco 2 e é a estimativa do valor reembolsado (seção 5.4).
-  O Desconto Social mantém as faixas no bloco 1.
-
-### 3.6 Vigência tarifária e tarifa proporcional
-
-**Norma:** REN ANEEL 1.000/2021, art. 173, § 2º. Quando a tarifa muda no decorrer do ciclo de
-faturamento, a distribuidora aplica a tarifa proporcional:
-
-```
-TP = Σ (Ti × Pi) / D
-```
-
-em que `Ti` é a tarifa em vigor no período `i`, `Pi` o número de dias em que ela vigorou e `D` o
-número de dias de fornecimento entre duas leituras consecutivas. Em SP, o reajuste anual ocorre em
-4 de julho.
-
-**Impacto no cálculo:** o peso de cada vigência vem do ciclo de leitura do lote. O BW traz o lote
-do cliente (`Conjunto de Contrato`); o calendário de leitura dá a data de leitura e os dias de
-consumo de cada lote (`tbl/calendario/`). Só os ciclos que contêm a data do reajuste misturam as duas
-vigências; nos demais meses o cálculo não muda. Em 2026, isso afeta as leituras de julho e agosto: a
-Média Tensão, lida no dia 1º, fatura julho inteiro pela tarifa antiga; a Baixa Tensão de julho tem
-de 1 a 29 dias na tarifa antiga, conforme o lote. Refaturamento (REFAT) e faturamento manual (CNR)
-ficam com a tarifa do mês: o REFAT exigiria o calendário e a tarifa do mês original, que pode ser de
-anos atrás, para um efeito pequeno; o CNR não tem ciclo de leitura.
-
-### 3.7 ERCAP: Encargo de Potência para Reserva de Capacidade
-
-**Normas:** Decreto 10.707/2021, art. 8º, §3º, e REN ANEEL 1.103/2024.
-
-**Impacto no cálculo:**
-
-- O ERCAP não tem preço nem quantidade próprios. É o rateio, feito pela CCEE (Câmara de
-  Comercialização de Energia Elétrica), do custo da reserva de capacidade, proporcional à demanda
-  máxima horária de cada consumidor.
-- No cliente cativo, o ERCAP já está embutido na tarifa homologada (item `TE_ESSERR`) e entra
-  normalmente no P × Q.
-- A cobrança direta aos clientes livres do grupo A fica **fora** do P × Q. Esse valor é obtido do
-  Mercado Receita do Sparta.
-
-### 3.8 O que não é tarifa
-
-Tributos (ICMS, PIS/COFINS), bandeiras tarifárias, energia reativa, ultrapassagem de demanda e
-substituição tributária não têm tarifa homologada por item. Esses lançamentos ficam fora do cálculo
-P × Q. Tributos e bandeiras voltam no layout Receita Faturada, nas colunas próprias.
+| Referência neste README | Tema | Seção do contexto regulatório |
+|---|---|---|
+| 3.1 | Estrutura da tarifa: TUSD, TE, famílias e camadas | 1 |
+| 3.2 | Cliente cativo e cliente livre | 2 |
+| 3.3 | Desconto de fonte incentivada | 3 |
+| 3.4 | Autoprodutor por equiparação (APE) | 4 |
+| 3.5 | Benefícios sociais: Tarifa Social e Desconto Social | 5 |
+| 3.6 | Vigência tarifária e tarifa proporcional | 6 |
+| 3.7 | ERCAP | 7 |
+| 3.8 | O que não é tarifa | 8 |
 
 ## 4. Implementação
 
@@ -686,3 +557,14 @@ Um campo na extração do BW que identifique a instalação no SCEE e a modalida
 ou o encontro de contas da SCEE separado do faturamento bruto. Com ele, cada lançamento do BW é
 classificado na origem, e o conversor passa a gravar as linhas SCEE com o valor faturado. O pedido
 está registrado em [`sessions.md`](sessions.md), item I4.
+
+## 7. Pontos a revisar em breve
+
+Mudanças da Lei 15.269/2025 que ainda não afetam o cálculo, mas vão exigir revisão. Detalhe no
+[contexto regulatório](../../common/contexto_regulatorio/CONTEXTO_REGULATORIO.md), seção 10.
+
+| Ponto | Quando | O que revisar |
+|---|---|---|
+| Mercado livre na baixa tensão (Lei 9.074/1995, art. 15, § 17) | Industriais e comerciais até 25/11/2027; demais consumidores até 25/11/2028, depois de cumpridos os requisitos da lei | Hoje todos os livres de SP são do grupo A, e a 1ª passada (fonte incentivada) e o regime APE estão escritos para livres do grupo A. Com livres no grupo B, rever a seleção de grupos dessas etapas, a separação TUSD/TE (o livre paga só a TUSD) e as conferências. Acompanhar também as tarifas separadas para os ambientes livre e regulado, que a lei exige antes da abertura e podem mudar a tabela de tarifas. |
+| Encargo de sobrecontratação ou exposição involuntária (Lei 9.074/1995, art. 15-D) | Depende de regulamentação da ANEEL | Se vier como item da tarifa homologada: incluir a coluna em `3-Py/1-Entrega/extrai_pcat.py` e em `tbl/tarifas/tarifa_long.csv`, definir a família do item no notebook e o grupo no de-para do layout Receita Faturada (`tbl/modelo/`). |
+| ECR: Encargo Complementar de Recursos (REN 1.000/2021, art. 310-A, incluído pela REN 1.176/2026) | A partir de 2027 | O ECR reduz o desconto de fonte incentivada e o benefício da GD II e III. Verificar como aparece no BW (lançamento próprio ou dentro da TUSD) e se a 1ª passada continua fechando só com Fio A + Fio B. |
