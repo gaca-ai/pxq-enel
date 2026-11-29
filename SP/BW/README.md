@@ -1,48 +1,22 @@
 # P × Q — Abertura do faturamento de energia por item tarifário (Enel Distribuição São Paulo)
 
-Este documento é o ponto de entrada do projeto. Ele explica o problema, o que foi entregue, onde
-está cada peça e quais resultados foram obtidos. O detalhamento de cada transformação está no
+Este documento é o ponto de entrada do projeto de SP. O contexto, o objetivo, o método, as conferências e as
+convenções, comuns a SP, CE e RJ, estão no [README comum](../../common/README.md); aqui fica o que é só de SP:
+fontes, estrutura, rotina, particularidades e resultados. O detalhamento de cada transformação está no
 [procedimento](1-Entrega/procedimentos/PROCEDIMENTO_PXQ.md). As decisões e as pendências com as
 áreas ficam registradas em [`sessions.md`](sessions.md).
 
 ---
 
-## 0. Contexto geral
+## 0 e 1. Contexto e objetivo
 
-A receita de fornecimento de energia é contabilizada no SAP pelo valor faturado de cada
-lançamento. O valor total é conhecido, mas não a sua composição: quanto daquele valor remunera a
-rede da própria distribuidora (Parcela B), quanto repassa custos de transmissão, quanto é encargo
-setorial, quanto é perda e quanto é compra de energia.
+Contexto geral, objetivo e método: [README comum](../../common/README.md), seções 0 a 2. Particularidades de SP:
 
-Essa composição é necessária para o controle da margem bruta e para os relatórios gerenciais e
-regulatórios. Hoje ela é obtida pelo simulador tarifário (Sparta), que aplica as tarifas a um
-mercado simulado. O simulador trabalha com tarifas arredondadas, não reproduz a tarifa
-proporcional dos meses de reajuste e não fecha com o faturamento contabilizado.
-
-O P × Q (preço × quantidade) parte do caminho inverso. Ele começa pelo que foi efetivamente
-faturado, extraído do SAP BW, e multiplica cada quantidade faturada pela tarifa homologada pela
-ANEEL. O resultado é aberto nos 37 itens da tarifa. Sobre ele são aplicados os descontos previstos
-na regulação e, por fim, o ajuste de fechamento (2ª passada), para que o total feche exatamente com
-a receita contabilizada.
-
-## 1. Objetivo
-
-Produzir, todo mês, a **abertura da receita de fornecimento por item tarifário e por família**,
-com três características:
-
-- **Fecha com a receita contabilizada.** O total aberto é igual, ao centavo, à receita do BW, que
-  é a mesma base do informe de gestão.
-- **Respeita a regra tarifária.** Cada desconto é aplicado sobre os itens em que a regulação o faz
-  incidir. Ele não é espalhado de forma proporcional por todos os itens.
-- **Separa as quatro camadas da tarifa.** Base econômica (BE), CVA e componentes financeiros
-  (FIN), que somam a tarifa de aplicação (TA).
-
-A saída final é entregue no layout **Receita Faturada** definido pela área de Planejamento
-(`tbl/modelo/De-Para_Modelo_PyC.xlsx`).
-
-O método foi construído para ser replicado. Outras distribuidoras do grupo (CE, RJ) e outras
-fontes de receita, como a Renda Não Faturada (RNF) e a CNR, mudam os arquivos de entrada, não a
-lógica do cálculo.
+- A fonte é a extração de receita de fornecimento do SAP BW (csv por lançamento), mais a planilha de geradoras,
+  suprimentos e uso da distribuição (SD). O total aberto fecha com a receita do BW, que é a mesma base do informe
+  de gestão.
+- A saída final é entregue no layout **Receita Faturada** definido pela área de Planejamento
+  (`tbl/modelo/De-Para_Modelo_PyC.xlsx`).
 
 ## 2. Estrutura do projeto
 
@@ -160,21 +134,8 @@ GitHub, **Tags**, onde o código daquela versão pode ser baixado.
 
 ## 3. Embasamento regulatório
 
-O embasamento regulatório é comum a SP, CE e RJ e fica em
-[`CONTEXTO_REGULATORIO.md`](../../common/contexto_regulatorio/CONTEXTO_REGULATORIO.md), com as normas
-vigentes, o efeito de cada uma no cálculo e o inventário dos arquivos. As referências "(3.x)" deste documento
-apontam para as seções daquele arquivo:
-
-| Referência neste README | Tema | Seção do contexto regulatório |
-|---|---|---|
-| 3.1 | Estrutura da tarifa: TUSD, TE, famílias e camadas | 1 |
-| 3.2 | Cliente cativo e cliente livre | 2 |
-| 3.3 | Desconto de fonte incentivada | 3 |
-| 3.4 | Autoprodutor por equiparação (APE) | 4 |
-| 3.5 | Benefícios sociais: Tarifa Social e Desconto Social | 5 |
-| 3.6 | Vigência tarifária e tarifa proporcional | 6 |
-| 3.7 | ERCAP | 7 |
-| 3.8 | O que não é tarifa | 8 |
+Comum a SP, CE e RJ: [README comum](../../common/README.md), seção 3, que mapeia as referências "(3.x)" deste
+documento para as seções do [contexto regulatório](../../common/contexto_regulatorio/CONTEXTO_REGULATORIO.md).
 
 ## 4. Implementação
 
@@ -252,35 +213,20 @@ que explica o restante? A resposta é uma conta de chegada, que fecha exatamente
                        + (g) 2ª passada + (h) resíduo
 ```
 
-**O que é cada linha**
+**O que é cada linha.** Definições no [README comum](../../common/README.md), seção 2.2. Em SP:
 
-- **(a) Receita faturada (base tarifável).** Receita registrada no BW e no SD para os lançamentos
-  que têm tarifa homologada (seção 3.8). É o valor que a abertura precisa reproduzir.
-- **(b) Bloco 1.** Quantidade faturada × tarifa homologada cheia, com a isenção de encargos dos
-  benefícios sociais, as faixas do Desconto Social e a Tarifa Social pela tarifa da subclasse Baixa
-  Renda sem a redução (3.5), e a tarifa proporcional pelo ciclo de leitura do lote (3.6). É o que a
-  tarifa explica sozinha.
-- **(c) Diferença a explicar.** Quanto o bloco 1 fica acima da receita, (b) − (a). Existe porque
-  a tabela de tarifas traz a tarifa cheia e parte dos clientes paga com desconto.
-- **(d) Tarifa Social.** A faixa gratuita até 80 kWh, estimada pela receita (3.5).
-- **(e) Isenção APE.** Redução dos encargos da TUSD de energia dos autoprodutores por equiparação,
-  registrada no BW em linhas próprias (3.4).
-- **(f) Fonte incentivada (1ª passada).** Desconto na TUSD dos clientes livres do grupo A que compram
-  energia incentivada, aplicado só sobre Fio A e Fio B (3.3).
-- **(g) 2ª passada, líquida.** O que sobra depois dos descontos regulatórios, distribuído por igual
-  entre os itens de cada grupo para fechar na receita: arredondamentos, refaturamentos e acertos de
-  faturamento. Não é desconto; é o único ajuste do processo e o principal indicador de qualidade do
-  processo.
-- **(h) Resíduo sem item tarifário.** Receita de grupos cujo bloco 1 é zero: sem item tarifário para
-  escalar, ela fica fora da abertura e é informada à parte.
-  - **(g1) dela, TUSD Consumo Próprio não faturada por decisão da Empresa.** A Empresa não fatura a
-    TUSD do seu consumo próprio, que vira despesa da companhia; só a TE é faturada. O PxQ valoriza
-    esse consumo pela TUSD + TE, porque ele é informado à ANEEL como faturamento, e a TUSD não
-    faturada aparece aqui. Parte das instalações de consumo próprio paga TUSD, por isso o valor é
-    menor que toda a TUSD do consumo próprio no bloco 1.
-  - **(g2) dela, demais grupos.** (g) − (g1).
-- **(i) 2ª passada, bruta.** Soma dos valores absolutos da 2ª passada de todos os grupos. Mostra se
-  o resultado líquido pequeno esconde ajustes grandes de sinais opostos.
+- **(b) Bloco 1** inclui a isenção de encargos dos benefícios sociais, as faixas do Desconto Social, a Tarifa
+  Social pela tarifa da subclasse Baixa Renda sem a redução (3.5) e a tarifa proporcional pelo ciclo de leitura
+  do lote (3.6).
+- **(d) Tarifa Social:** a faixa gratuita até 80 kWh é estimada pela receita (3.5).
+- **(e) Isenção APE:** registrada no BW em linhas próprias (3.4).
+- **(g) 2ª passada** se divide em:
+  - **(g1) TUSD Consumo Próprio não faturada por decisão da Empresa.** A Empresa não fatura a TUSD do seu
+    consumo próprio, que vira despesa da companhia; só a TE é faturada. O PxQ valoriza esse consumo pela
+    TUSD + TE, porque ele é informado à ANEEL como faturamento, e a TUSD não faturada aparece aqui. Parte das
+    instalações de consumo próprio paga TUSD, por isso o valor é menor que toda a TUSD do consumo próprio no
+    bloco 1.
+  - **(g2) demais grupos:** (g) − (g1).
 
 **Valores absolutos**
 
@@ -334,12 +280,7 @@ que explica o restante? A resposta é uma conta de chegada, que fecha exatamente
 
 ### 5.2 Validações
 
-| Fonte | Quando existe | Para que serve |
-|---|---|---|
-| Informe de gestão | Mensal | Mesma base do BW. Confere receita e quantidades por segmento. |
-| Mercado Receita do Sparta (reajuste) | Uma vez por ano, após o reajuste | Mede o erro do processo e revela falhas graves. Retrata a forma como a ANEEL verifica a receita do período tarifário. Diferenças são esperadas, principalmente nos meses mais recentes. |
-| SAMP (dados abertos da ANEEL) | Com meses de defasagem | Referência futura para conferência ao longo do ano. |
-| Simulador Sparta | Mensal | Não é referência: é o que o P × Q substitui. |
+Fontes de validação e o papel de cada uma: [README comum](../../common/README.md), seção 2.4.
 
 O que foi conferido:
 
@@ -560,11 +501,5 @@ está registrado em [`sessions.md`](sessions.md), item I4.
 
 ## 7. Pontos a revisar em breve
 
-Mudanças da Lei 15.269/2025 que ainda não afetam o cálculo, mas vão exigir revisão. Detalhe no
-[contexto regulatório](../../common/contexto_regulatorio/CONTEXTO_REGULATORIO.md), seção 10.
-
-| Ponto | Quando | O que revisar |
-|---|---|---|
-| Mercado livre na baixa tensão (Lei 9.074/1995, art. 15, § 17) | Industriais e comerciais até 25/11/2027; demais consumidores até 25/11/2028, depois de cumpridos os requisitos da lei | Hoje todos os livres de SP são do grupo A, e a 1ª passada (fonte incentivada) e o regime APE estão escritos para livres do grupo A. Com livres no grupo B, rever a seleção de grupos dessas etapas, a separação TUSD/TE (o livre paga só a TUSD) e as conferências. Acompanhar também as tarifas separadas para os ambientes livre e regulado, que a lei exige antes da abertura e podem mudar a tabela de tarifas. |
-| Encargo de sobrecontratação ou exposição involuntária (Lei 9.074/1995, art. 15-D) | Depende de regulamentação da ANEEL | Se vier como item da tarifa homologada: incluir a coluna em `3-Py/1-Entrega/extrai_pcat.py` e em `tbl/tarifas/tarifa_long.csv`, definir a família do item no notebook e o grupo no de-para do layout Receita Faturada (`tbl/modelo/`). |
-| ECR: Encargo Complementar de Recursos (REN 1.000/2021, art. 310-A, incluído pela REN 1.176/2026) | A partir de 2027 | O ECR reduz o desconto de fonte incentivada e o benefício da GD II e III. Verificar como aparece no BW (lançamento próprio ou dentro da TUSD) e se a 1ª passada continua fechando só com Fio A + Fio B. |
+Comuns a SP, CE e RJ: [README comum](../../common/README.md), seção 7 (mercado livre na baixa tensão, encargo de
+sobrecontratação e ECR), com o que revisar em SP marcado `[SP]`.

@@ -2,7 +2,8 @@
 
 Manual gerencial do notebook `1-Entrega/Abertura_PxQ.ipynb`. Cada seção corresponde a um passo e explica o
 que ele faz e por que faz. A ideia geral (bloco 1 = quantidade × tarifa homologada; bloco 2 = descontos
-regulatórios + 2ª passada, fechando com a receita) é a de SP ("A ideia em uma página") e não é repetida.
+regulatórios + 2ª passada, fechando com a receita) está no [README comum](../../../../common/README.md), seção 2, e
+não é repetida.
 Diferenças entre as duas distribuidoras, quando houver, vêm marcadas com `[CE]` ou `[RJ]`.
 
 Valores monetários em milhões de reais (MR$), energia em MWh e demanda em MW.

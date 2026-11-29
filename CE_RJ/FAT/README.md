@@ -6,46 +6,49 @@ houver, são indicadas no texto com `[CE]` ou `[RJ]`. O detalhamento de cada tra
 [procedimento](1-Entrega/procedimentos/PROCEDIMENTO_PXQ.md). Milestones, pendências e decisões ficam em
 [`sessions.md`](sessions.md).
 
-O contexto e o objetivo são os de SP (README de SP, seções 0 a 2, cópia em `../docs/referencias/`) e não são
-repetidos aqui. O embasamento regulatório, comum a SP, CE e RJ, está em
+O contexto, o objetivo, o método, as conferências, as saídas padrão e as convenções, comuns a SP, CE e RJ, estão
+no [README comum](../../common/README.md); o embasamento regulatório, em
 [`CONTEXTO_REGULATORIO.md`](../../common/contexto_regulatorio/CONTEXTO_REGULATORIO.md). Esta documentação
-registra só o que muda.
+registra só o que é de CE e RJ.
 
 Valores monetários em milhões de reais (MR$), energia em MWh e demanda em MW.
 
 ---
 
-## 0. O que muda em relação a SP
+## 0. Particularidades de CE e RJ (comparação com SP)
 
 | Tema | SP | CE e RJ |
 |---|---|---|
 | Fontes do faturamento | Extração do SAP BW (csv por lançamento) + planilha do SD | Três bases do sistema comercial: **livres e geradoras** (SAMP LV, um registro por documento emitido); **cativos** (SAMP de documentos, tabela `zisu_t_samp_m_dt`, Parte II do notebook); **SD** (`[RJ]` um cliente, a Elektro; `[CE]` não há) |
-| Granularidade | Lançamento do BW (código ZQC/ZQD), agregado | Documento (fatura), com a conta contrato; cada documento é desdobrado em uma linha por grandeza (energia por posto, demanda por posto) |
+| Granularidade | Lançamento do BW (código ZQC/ZQD), agregado | Documento (fatura); nos livres com a conta contrato, nos cativos só com o número do documento (`opbel`), sem identificador de cliente. Cada documento é desdobrado em uma linha por grandeza (energia por posto, demanda por posto) |
 | Chave tarifária | Montada a partir de subgrupo, modalidade, classe, subclasse, detalhe e posto do BW | Montada a partir da categoria tarifária do documento (`Ctg.tar.`, ex.: `A4_LVVD`) e da coluna de cada grandeza (posto e unidade) |
 | Acessantes com tarifa própria | Na planilha do SD | Na base de livres: geradoras A2 (TUSDg por usina) e outras distribuidoras (subclasse `REVENDA`, tarifa "Distribuição"); o acessante é identificado pela tarifa aplicada |
 | Fonte incentivada | Desconto estimado (1ª passada) | Desconto aplicado na 1ª passada e conferido, documento a documento, contra o desconto informado na base (`SUBSCARFI`); percentual de cada cliente inferido pela tarifa de demanda |
 | APE | Linhas de isenção do BW (regime APE) | Sem marcação na base; identificado pela tarifa aplicada na energia fora ponta, igual à tarifa APE do PCAT |
 | Tarifa proporcional | Calendário de leitura por lote | Base sem data de leitura nem mês de referência: tarifa do mês contábil (vigências ponderadas pelos dias do mês) |
-| Vigências tarifárias | Reajuste anual (julho), uma vigência por ano | `[RJ]` reajuste em 15/03. `[CE]` reajuste em 22/04 e, em 2026, recálculo pelo UBP (Uso do Bem Público) a partir de 26/08/2026, tratado como nova vigência. Tabela de tarifas comum a RJ e CE |
+| Vigências tarifárias | Reajuste anual (julho), uma vigência por ano | `[RJ]` reajuste em 15/03. `[CE]` reajuste em 22/04 e, em 2026, recálculo pelo UBP (Uso do Bem Público) a partir de 26/08/2026, tratado como nova vigência. Tabela de tarifas comum a RJ e CE, de 2022 a 2026 (histórico pelos dados abertos da ANEEL, para o refaturamento) |
+| Refaturamento | Tarifa do mês | Base sem data da fatura original: vigência identificada pela tarifa implícita; sem identificação, mês anterior e lista de exceções (paliativo, `sessions.md`) |
 | Lista de exceções | — | Arquivo mensal com toda linha sem associação direta de tarifa e toda divergência de desconto, por conta contrato, para o faturamento indicar a tarifa correta; abas `Geradoras` (nome da usina) e `APE` (confirmação) |
 | Saídas | `pxq_<ref>.xlsx` e `PxQ_regulacao_<ref>.xlsx` | Mesmas abas e colunas de SP, no arquivo `pxq_<UF>_<ref>.xlsx`; muda o conteúdo de três colunas (`Source` = SAMP; `Qtd. Cta.contrato` no lugar de `Linhas de origem`; `Flag Cli.Liv./ Cat.` com a classificação APE e fonte incentivada) e há uma aba a mais (`APE_Fonte_Incentivada`) |
 
 ## 1. Objetivo
 
-Mesmo de SP (README de SP, seção 1): abertura mensal da receita de fornecimento por item tarifário, família
-e camada (TA, BE, CVA, FIN), fechando com a receita faturada, entregue no layout de SP.
+O do [README comum](../../common/README.md), seção 1, com as saídas padrão da seção 5 daquele documento.
 
 ## 2. Estrutura do projeto
 
 ```
 p_x_q/
-├── common/                       código e tabelas comuns a RJ e CE
-│   ├── 3-Py/extrai_pcat.py       PCATs -> tabela de tarifas (todas as distribuidoras e vigências)
-│   └── tbl/tarifas/tarifa_long.csv
+├── common/                       método, código e tabelas comuns (README comum)
+│   ├── README.md                 contexto, objetivo, método, convenções e pontos a revisar
+│   ├── 3-Py/extrai_pcat.py       PCATs e dados abertos da ANEEL -> tabela de tarifas
+│   ├── 3-Py/le_aneel_componentes.py  leitura dos dados abertos da ANEEL (componentes tarifárias)
+│   ├── tbl/tarifas/tarifa_long.csv
+│   └── contexto_regulatorio/     embasamento regulatório e normas (PDF)
 └── CE_RJ/
     ├── docs/
-    │   ├── referencias/          documentação de SP usada como modelo
-    │   └── especificacao/        especificação técnica enviada à TI (v1.0)
+    │   ├── especificacao/        especificação técnica enviada à TI (v1.0)
+    │   └── Tarifas/              dados abertos da ANEEL (componentes-tarifarias-<ano>.parquet)
     ├── FAT/                      este projeto: faturamento
     │   ├── README.md             este documento
     │   ├── sessions.md           diário: milestones, pendências e decisões
@@ -56,11 +59,18 @@ p_x_q/
     │   │   └── pxq_regulacao/    saída para a Regulação (PxQ_regulacao_<UF>_<ref>.xlsx)
     │   ├── 2-Checks/
     │   │   ├── Informe_Gestao/   Informe de Gestão do mês (conferência da energia)
-    │   │   └── lista_excecoes/   lista de exceções do mês (lista_excecoes_<UF>_<ref>.xlsx)
-    │   ├── 3-Py/README_py.md     inventário do código de SP reaproveitável
+    │   │   ├── lista_excecoes/   listas de exceções do mês (livres e cativos)
+    │   │   ├── pxq_cativo_documento/  P × Q dos cativos documento a documento (referência)
+    │   │   └── gd/               classificação suspeita da GD pela receita
+    │   ├── 3-Py/
+    │   │   ├── README_py.md      inventário do código de SP reaproveitável
+    │   │   ├── 1-Entrega/separa_subconjuntos_cativo.py  base dos cativos -> subconjuntos
+    │   │   └── 2-Checks/         pxq_cativo_documento.py, classifica_gd.py
     │   ├── tbl/                  tabelas do processo
     │   └── src/                  arquivos de origem (fora do Git)
     │       ├── LV/               base SAMP LV do mês (livres e geradoras)
+    │       ├── CAT/              base SAMP de documentos dos cativos e subconjuntos/
+    │       ├── de-para_samp/     de-para dos códigos SAMP
     │       ├── PCAT/CE, PCAT/RJ  PCATs e notas técnicas
     │       └── MR_Reajuste/      Mercado Receita dos reajustes
     └── RNF/                      Renda Não Faturada de CE e RJ (projeto próprio)
@@ -76,6 +86,10 @@ p_x_q/
 | `3-Py/readme/tabelas_readme.ipynb` | Gera as tabelas da seção 5 do README (`2-Checks/tabelas_readme/tabelas_readme_<UF>.md` e `.xlsx`) |
 | `2-Checks/lista_excecoes/lista_excecoes_<UF>_<ref>.xlsx` | Contas contrato sem associação direta de tarifa ou com divergência de desconto, e as geradoras e os APE a identificar, para o faturamento |
 | `src/LV/<MM>.<AAAA>_SAMP_<UF> LV.XLSX` | Base de livres e geradoras do mês |
+| `src/CAT/<UF>_FAT_Cativo_<AAAA>.<MM>.csv` | Base SAMP de documentos dos cativos do mês (e cache em parquet) |
+| `src/CAT/subconjuntos/` | Cativos separados em 7 subconjuntos, um parquet cada (seção 4.1) |
+| `3-Py/2-Checks/pxq_cativo_documento.py` | P × Q dos cativos documento a documento e simulação da extração agrupada (referência de desenvolvimento, não entregável) |
+| `3-Py/2-Checks/classifica_gd.py` | Classificação suspeita da GD (GD I, II e III) pela receita, para a área de faturamento |
 | `2-Checks/Informe_Gestao/Informe_de_Gestão_<AAAAMM>_(Enel Distribuição <UF>).xlsb` | Informe de Gestão do mês |
 
 **Rotina mensal:**
@@ -88,7 +102,7 @@ p_x_q/
 5. A cada nova vigência tarifária: incluir o PCAT em `src/PCAT`, a vigência em `common/3-Py/extrai_pcat.py`
    e rodar o script.
 
-Requisito do ambiente, além dos pacotes de SP: `pyxlsb` (leitura do Informe de Gestão).
+Requisitos do ambiente, além dos pacotes de SP: `pyxlsb` (leitura do Informe de Gestão) e `pyarrow` (parquet).
 
 ### Versões
 
@@ -102,12 +116,19 @@ RJ: os atos de cada vigência.
 
 | Distribuidora | Vigência | PCAT | REH | Período |
 |---|---|---|---|---|
+| CE | 2022 | Dados abertos da ANEEL | REH 3.026/2022 | 22/04/2022 a 12/07/2022 |
+| CE | 2022 extraordinária (PIS/COFINS) | Dados abertos da ANEEL | REH 3.061/2022 | 13/07/2022 a 21/04/2023 |
+| CE | 2023 (revisão periódica) | Dados abertos da ANEEL | REH 3.185/2023 | 22/04/2023 a 21/04/2024 |
+| CE | 2024 | Dados abertos da ANEEL | REH 3.319/2024 | 22/04/2024 a 21/04/2025 |
 | CE | 2025 | `39 PCAT Enel CE 2025 V02.xlsx` | REH 3.445/2025 | 22/04/2025 a 21/04/2026 |
 | CE | 2026 reajuste | `39 PCAT Enel CE 2026 V02_reajuste.xlsx` | REH 3.574/2026 | 22/04/2026 a 25/08/2026 |
 | CE | 2026 recálculo (UBP) | `39 PCAT Enel CE 2026 V02_recalculo.xlsx` | Despacho 3.324/2026 | 26/08/2026 a 21/04/2027 |
+| RJ | 2022 | Dados abertos da ANEEL | REH 3.015/2022 | 15/03/2022 a 12/07/2022 |
+| RJ | 2022 extraordinária (PIS/COFINS) | Dados abertos da ANEEL | REH 3.064/2022 | 13/07/2022 a 14/03/2023 |
+| RJ | 2023 (revisão periódica) | Dados abertos da ANEEL | REH 3.177/2023 | 15/03/2023 a 14/03/2024 |
+| RJ | 2024 | Dados abertos da ANEEL | REH 3.312/2024 | 15/03/2024 a 14/03/2025 |
 | RJ | 2025 | `383 PCAT Enel RJ 2025 V02.xlsx` | REH 3.435/2025 | 15/03/2025 a 14/03/2026 |
-| RJ | 2026 | `383 PCAT Enel RJ 2026 V02.xlsx` | `[A PREENCHER]` (Nota Técnica 33/2026) | 15/03/2026 a 14/03/2027 |
-| CE e RJ | 2024 | Não recebido | | Necessário para refaturamento com referência anterior às vigências de 2025 |
+| RJ | 2026 | `383 PCAT Enel RJ 2026 V02.xlsx` | REH 3.570/2026 (Nota Técnica 33/2026) | 15/03/2026 a 14/03/2027 |
 
 O desconto de fonte incentivada incide só sobre a TUSD Transporte (Fio A e Fio B), como em SP (PRORET
 Submódulo 7.1, §38); por isso não há desconto na energia fora ponta, onde a tarifa não tem fio. A tarifa APE
@@ -133,7 +154,25 @@ O notebook `Abertura_PxQ.ipynb` segue os passos de SP, com três passos novos (4
 | 10 | Conferências |
 | 15 e 16 | Gravam as saídas no layout de SP |
 
-A Parte II (cativos, base SAMP de documentos) entra no mesmo notebook.
+### 4.1 Cativos (em desenvolvimento)
+
+Os cativos (base SAMP de documentos) têm scripts próprios, separados do notebook dos livres (decisão de
+29/11/2026). A base é dividida em subconjuntos, cada um tratado com uma meta própria; cada documento cai no
+primeiro em que se encaixa (`3-Py/1-Entrega/separa_subconjuntos_cativo.py`):
+
+| # | Subconjunto | Critério |
+|---|---|---|
+| 1 | GD (BT e AT) | `tipo_arquivo` 03, 04, 08 a 13 |
+| 2 | Refaturamento (não GD) | `tipo_arquivo` 02 |
+| 3 | Cativos AT (sem GD) | `subgrupo_tarifa` do grupo A |
+| 4 | Baixa renda | `subgrupo_tarifa` 2 a 19, 41, 45 a 48, 51, 57, 60, 62 a 70 |
+| 5 | Consumo próprio | `classe_consumo` 8 |
+| 6 | Sem grandeza tarifável | sem energia, demanda nem receita tarifável |
+| 7 | Demais cativos BT | o restante |
+
+O P × Q documento a documento (`3-Py/2-Checks/pxq_cativo_documento.py`) é a referência para validar o desenho
+da extração agrupada que a TI vai construir; não é etapa do procedimento mensal. Decisões e pendências em
+[`sessions.md`](sessions.md).
 
 ## 5. Resultados obtidos
 
@@ -206,11 +245,5 @@ Ver [`sessions.md`](sessions.md).
 
 ## 7. Pontos a revisar em breve
 
-Mudanças da Lei 15.269/2025 que ainda não afetam o cálculo, mas vão exigir revisão. Detalhe no
-[contexto regulatório](../../common/contexto_regulatorio/CONTEXTO_REGULATORIO.md), seção 10.
-
-| Ponto | Quando | O que revisar |
-|---|---|---|
-| Mercado livre na baixa tensão (Lei 9.074/1995, art. 15, § 17) | Industriais e comerciais até 25/11/2027; demais consumidores até 25/11/2028, depois de cumpridos os requisitos da lei | Hoje os livres são do grupo A. Com livres no grupo B, rever a classificação dos livres (passo 4c: APE e fonte incentivada pela tarifa aplicada), a 1ª passada, a separação TUSD/TE (o livre paga só a TUSD) e a conferência do desconto contra o `SUBSCARFI`. Acompanhar também as tarifas separadas para os ambientes livre e regulado, que a lei exige antes da abertura e podem mudar a tabela de tarifas. |
-| Encargo de sobrecontratação ou exposição involuntária (Lei 9.074/1995, art. 15-D) | Depende de regulamentação da ANEEL | Se vier como item da tarifa homologada: incluir a coluna em `common/3-Py/extrai_pcat.py` e na tabela comum `common/tbl/tarifas/tarifa_long.csv`, definir a família do item e o grupo no de-para do layout Receita Faturada. |
-| ECR: Encargo Complementar de Recursos (REN 1.000/2021, art. 310-A, incluído pela REN 1.176/2026) | A partir de 2027 | O ECR reduz o desconto de fonte incentivada e o benefício da GD II e III. Verificar como aparece na base SAMP (coluna própria ou dentro do desconto `SUBSCARFI`) e ajustar a conferência do desconto e a 1ª passada. |
+Comuns a SP, CE e RJ: [README comum](../../common/README.md), seção 7 (mercado livre na baixa tensão, encargo de
+sobrecontratação e ECR), com o que revisar em CE e RJ marcado `[CE]` `[RJ]`.
