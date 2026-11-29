@@ -94,7 +94,7 @@ Nenhuma versão publicada.
 
 ## 3. Embasamento regulatório
 
-O mesmo de SP (README de SP, seção 3). Abaixo, o que é específico de CE e RJ: os atos de cada vigência.
+O mesmo de SP ("p_x_q\SP\BW\README.md", seção 3). Abaixo, o que é específico de CE e RJ: os atos de cada vigência.
 
 | Distribuidora | Vigência | PCAT | REH | Período |
 |---|---|---|---|---|

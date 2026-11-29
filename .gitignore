@@ -27,6 +27,9 @@ SAMP/1-Entrega/pxq/
 !SP/BW/tbl/modelo/De-Para_Modelo_PyC.xlsx
 !SP/BW/tbl/modelo/De-Para_Modelo_PyC_sugerido.xlsx
 
+# Exceção: normas do contexto regulatório (PDFs públicos da ANEEL e do Planalto)
+!common/contexto_regulatorio/**/*.pdf
+
 # Python / Jupyter
 __pycache__/
 .ipynb_checkpoints/
