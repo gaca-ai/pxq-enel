@@ -3,7 +3,8 @@
 #
 # Script de desenvolvimento, nao entregavel. Valoriza a base SAMP de documentos dos cativos
 # (`zisu_t_samp_m_dt`) documento a documento e simula a extracao agrupada proposta para a TI
-# (AT e GD cliente a cliente; demais BT agrupado por tipo de arquivo, classe, modalidade e subgrupo),
+# (AT, GD e refaturamento cliente a cliente; demais BT agrupado por tipo de arquivo, classe, modalidade,
+# subgrupo e data do documento, mais a faixa de consumo na baixa renda; desenho de 29/11/2026),
 # para medir se o agrupamento altera o resultado. Decisao de 27/11/2026 no `sessions.md`.
 #
 # Saidas (em `CE_RJ/FAT/2-Checks/pxq_cativo_documento/`):
@@ -59,6 +60,19 @@ TOL_MINIMO = 0.02                                 # implied energy within 2% of 
 FAIXA_TS_KWH = 80
 FAIXA_DS_KWH = 120
 VALOR_MINIMO_BRL = 1.0                            # below this the revenue cannot identify a vintage
+
+# grouped extraction (design of 29/11/2026): low-income consumption bands per document, kWh. The limits
+# include the free band of the Tarifa Social (80) and the discounted band of the Desconto Social (120),
+# so every document of a group falls on the same side of each band limit
+FAIXAS_CONSUMO_KWH = [-np.inf, 30, 80, 100, 120, 220, np.inf]
+ROTULOS_FAIXA = ["000-030", "031-080", "081-100", "101-120", "121-220", "221+"]
+# low income one row per document instead of grouped by band (scenario switch, development only)
+BAIXA_RENDA_INDIVIDUAL = os.environ.get("PXQ_BR_INDIVIDUAL", "0") == "1"
+# subsets of the base (decision of 29/11/2026, same rules as 1-Entrega/separa_subconjuntos_cativo.py)
+SUBGRUPOS_AT_SAMP = {"20", "21", "22", "23", "24", "25", "26", "27", "28", "29", "52", "53", "54", "55",
+                     "56", "58", "66"}
+SUBGRUPOS_BAIXA_RENDA = {str(i) for i in range(2, 20)} | {"41", "45", "46", "47", "48", "51", "57", "60"} \
+    | {str(i) for i in range(62, 71)}
 
 # %% [markdown]
 # ## Passo 1 - Ler a base (csv em blocos -> parquet)
@@ -407,13 +421,25 @@ def valoriza_bloco(docs):
 # %% [markdown]
 # ## Passo 6 - Referencia documento a documento
 #
-# Linhas nao tarifaveis: ultrapassagem, bandeira, ICMS, PIS e COFINS, mais UD/ER = `total_fat` menos todas
-# as colunas (decisao de 28/11/2026: a diferenca e tratada como UD/ER).
+# Linhas nao tarifaveis, com os nomes da Receita Faturada de SP: UD/ER (ultrapassagem de demanda; a base dos
+# cativos nao traz energia reativa), Bandeira, ICMS, PIS e COFINS, mais Outros = `total_fat` menos todas as
+# colunas (decisao de 30/11/2026: a diferenca e tratada como Outros, nao como UD/ER).
 
 # %%
-def ud_er(docs):
+def outros(docs):
     cols = list(ENERGIA.values()) + list(DEMANDA.values()) + NAO_TARIFAVEIS
     return docs["total_fat"] - docs[cols].sum(axis=1)
+
+
+def subconjunto(docs):
+    """Subset of each document: first rule that fits (same order as separa_subconjuntos_cativo.py)."""
+    grandezas = list(ENERGIA) + list(ENERGIA.values()) + list(DEMANDA) + list(DEMANDA.values())
+    sem_grandeza = (docs[grandezas] == 0).all(axis=1)
+    sg, tp = docs["subgrupo_tarifa"].astype(str), docs["tipo_arquivo"].astype(str)
+    return np.select([tp.isin(TIPOS_GD), tp.eq("02"), sg.isin(SUBGRUPOS_AT_SAMP), sg.isin(SUBGRUPOS_BAIXA_RENDA),
+                      docs["classe_consumo"].astype(str).eq("8"), sem_grandeza],
+                     ["1_gd", "2_refaturamento", "3_at", "4_baixa_renda", "5_consumo_proprio",
+                      "6_sem_grandeza_tarifavel"], default="7_demais_bt")
 
 
 base["ID"] = base["opbel"]
@@ -422,20 +448,32 @@ base["N_DOCS"] = 1
 # extraction simulated for the grouped scenario (Passo 7), built now so the full base can be released:
 # AT and GD one row per document; other BT summed by the keys of the proposed SQL
 eh_at = base["subgrupo_tarifa"].astype(str).map(lambda c: SUBGRUPOS.get(c, ("",))[0] or "").str.startswith("A")
-individual = eh_at | base["tipo_arquivo"].isin(TIPOS_GD)
-CHAVES_SQL = ["tipo_arquivo", "classe_consumo", "modal_tarifaria", "subgrupo_tarifa"]
+# design of 29/11/2026: AT, GD and re-billing one row per document; other BT summed by the SQL keys,
+# plus the document date (tariff period in readjustment months) and, for low income, the consumption band
+eh_br = base["subgrupo_tarifa"].astype(str).isin(SUBGRUPOS_BAIXA_RENDA)
+individual = eh_at | base["tipo_arquivo"].isin(TIPOS_GD) | base["tipo_arquivo"].isin(TIPOS_REFAT)
+if BAIXA_RENDA_INDIVIDUAL:
+    individual |= eh_br
+kwh_doc = base[list(ENERGIA)].sum(axis=1)
+base["faixa_consumo"] = np.where(eh_br, pd.cut(kwh_doc, FAIXAS_CONSUMO_KWH, labels=ROTULOS_FAIXA, right=True)
+                                 .astype(str), "")
+CHAVES_SQL = ["tipo_arquivo", "classe_consumo", "modal_tarifaria", "subgrupo_tarifa", "data", "faixa_consumo"]
+base["SUBCONJUNTO"] = subconjunto(base)
 agr = (base[~individual].groupby(CHAVES_SQL, observed=True)
-       .agg(**{c: (c, "sum") for c in NUM}, data=("data", "min"), N_DOCS=("opbel", "size")).reset_index())
+       .agg(**{c: (c, "sum") for c in NUM}, N_DOCS=("opbel", "size"), SUBCONJUNTO=("SUBCONJUNTO", "first"),
+            N_SUB=("SUBCONJUNTO", "nunique")).reset_index())
+print(f"grupos com mais de um subconjunto: {int((agr.pop('N_SUB') > 1).sum())} "
+      f"(so documentos sem grandeza tarifavel podem cair no grupo de outro subconjunto)")
 agr["ID"] = -(np.arange(len(agr)) + 1)                     # negative IDs: groups
 grp_docs = pd.concat([base[individual], agr], ignore_index=True)
 
 # document header and non-tariff lines
 out = base[["opbel", "data", "tipo_arquivo", "classe_consumo", "modal_tarifaria", "subgrupo_tarifa",
-            "total_fat", "receita_bandeira", "icms", "pis", "cofins"]].copy()
-out["ULTRAPASSAGEM"] = base[["receita_ult_dem_ponta", "receita_ult_dem_fponta", "receita_ult_dem_nsa"]].sum(axis=1)
-out["UD_ER"] = out["total_fat"]
+            "total_fat", "receita_bandeira", "icms", "pis", "cofins", "SUBCONJUNTO", "faixa_consumo"]].copy()
+out["UD_ER"] = base[["receita_ult_dem_ponta", "receita_ult_dem_fponta", "receita_ult_dem_nsa"]].sum(axis=1)
+out["OUTROS"] = out["total_fat"]
 for c in list(ENERGIA.values()) + list(DEMANDA.values()) + NAO_TARIFAVEIS:   # column by column (memory)
-    out["UD_ER"] -= base[c]
+    out["OUTROS"] -= base[c]
 out["GRUPO_SQL"] = np.where(individual, "CLIENTE A CLIENTE", "AGRUPADO")
 
 t0 = time.time()
@@ -473,7 +511,7 @@ out["MOTIVO"] = np.select(
      "TARIFA APLICADA FORA DA FAIXA DA CHAVE", "GD: CONSUMO MINIMO INFERIDO"], default="")
 
 # conference: tariff + non-tariff lines = total_fat, document by document
-nao_tar = out[["receita_bandeira", "icms", "pis", "cofins", "ULTRAPASSAGEM", "UD_ER"]].sum(axis=1)
+nao_tar = out[["receita_bandeira", "icms", "pis", "cofins", "UD_ER", "OUTROS"]].sum(axis=1)
 dif = (out["RECEITA_TARIFAVEL"] + nao_tar - out["total_fat"]).abs().max()
 print(f"Conferencia tarifavel + nao tarifavel = total_fat: diferenca maxima R$ {dif:.6f}")
 
@@ -485,8 +523,9 @@ print(f"Conferencia tarifavel + nao tarifavel = total_fat: diferenca maxima R$ {
 # (tipo de faturamento x GD x chave sem posto x vigencia) na receita, proporcionalmente a todos os itens
 # e camadas (TA = BE + CVA + FIN se mantem).
 #
-# Simulacao agrupada: AT e GD cliente a cliente; demais BT somados por tipo de arquivo, classe, modalidade
-# e subgrupo SAMP, como no SQL proposto, e valorizados pelas mesmas regras.
+# Simulacao agrupada: AT, GD e refaturamento cliente a cliente; demais BT somados por tipo de arquivo,
+# classe, modalidade, subgrupo SAMP e data do documento, mais a faixa de consumo do documento na baixa
+# renda, como no SQL proposto, e valorizados pelas mesmas regras.
 
 # %%
 TAR_ITENS = tar.set_index(["VIGENCIA", "CAMADA"] + CHAVE)[ITENS]
@@ -586,6 +625,22 @@ comp["Diferenca"] = comp["Agrupado"] - comp["Documento a documento"]
 comp.loc["2a passada bruta por documento (MR$)"] = [out["DIFERENCA"].abs().sum() / MR, np.nan, np.nan]
 print(comp.round(3).to_string())
 
+# by subset: tariff revenue down to the 2nd pass, per extraction line, in both scenarios
+SUB_ID_DOC = out.set_index("opbel")["SUBCONJUNTO"]
+SUB_ID_AGR = grp_docs.set_index("ID")["SUBCONJUNTO"]
+def por_subconjunto(ids, sub_id):
+    r = ids[["RECEITA_TARIFAVEL", "BLOCO1_TA", "AJUSTE_TS", "PXQ", "DIFERENCA"]].copy()
+    r["DIFERENCA_ABS"] = r["DIFERENCA"].abs()
+    r["LINHAS"] = 1
+    r = r.groupby(sub_id.reindex(r.index).values).sum()
+    r.loc["Total"] = r.sum()
+    r[r.columns[:-1]] /= MR
+    return r.rename(columns={"DIFERENCA": "2A_PASSADA_LIQ", "DIFERENCA_ABS": "2A_PASSADA_BRUTA"})
+ps = por_subconjunto(ids_a, SUB_ID_DOC).join(por_subconjunto(ids_b, SUB_ID_AGR), lsuffix="_DOC", rsuffix="_AGR")
+for c in ["RECEITA_TARIFAVEL", "BLOCO1_TA", "AJUSTE_TS", "PXQ", "2A_PASSADA_LIQ", "2A_PASSADA_BRUTA"]:
+    ps[f"DIF_{c}"] = ps[f"{c}_AGR"] - ps[f"{c}_DOC"]
+print(ps[[c for c in ps.columns if c.startswith(("LINHAS", "DIF_"))]].round(3).to_string())
+
 # by group without the vintage (vintage may differ between scenarios)
 GRUPO_CMP = [c for c in GRUPO if c != "VIGENCIA"]
 def por_grupo(itens):
@@ -613,15 +668,18 @@ itens_a.to_parquet(DIR_SAIDA / f"itens_documento_{UF}_{REF}.parquet", index=Fals
 itens_b.to_parquet(DIR_SAIDA / f"itens_agrupado_{UF}_{REF}.parquet", index=False)
 
 arq_cmp = DIR_SAIDA / f"comparacao_{UF}_{REF}.xlsx"
-leia = pd.DataFrame({"Aba": ["Resumo", "Por_grupo", "Por_item"], "Conteudo": [
+leia = pd.DataFrame({"Aba": ["Resumo", "Por_subconjunto", "Por_grupo", "Por_item"], "Conteudo": [
     "Totais dos dois cenarios (MR$, MWh) e diferenca. 2a passada bruta por documento: soma do modulo da "
     "diferenca receita - P x Q de cada documento (so no cenario documento a documento)",
+    "Por subconjunto da base: linhas de extracao, receita tarifavel, bloco 1, ajuste da Tarifa Social, "
+    "P x Q e 2a passada (liquida e bruta por linha de extracao) nos dois cenarios e diferenca (MR$)",
     "Por tipo de faturamento x GD x chave sem posto (sem vigencia): receita, energia valorizada, 2a passada "
     "e bloco 2 por camada nos dois cenarios, ordenado pela diferenca da 2a passada",
     "Bloco 2 por item e camada nos dois cenarios (MR$)"]})
 with pd.ExcelWriter(arq_cmp) as xw:
     leia.to_excel(xw, sheet_name="Leia-me", index=False)
     comp.to_excel(xw, sheet_name="Resumo")
+    ps.to_excel(xw, sheet_name="Por_subconjunto")
     pg.to_excel(xw, sheet_name="Por_grupo", index=False)
     pi.to_excel(xw, sheet_name="Por_item")
 
