@@ -26,9 +26,8 @@ component added or removed by ANEEL between vintages (e.g. TE_ANGRA, introduced 
 break the read -- it is reported below and filled with 0.0 in the vintages where it is absent.
 
 Usage:
-  python extrai_pcat.py                       -> RJ and CE, output common/tbl/tarifas/tarifa_long.csv
+  python extrai_pcat.py                       -> RJ, CE and SP, output common/tbl/tarifas/tarifa_long.csv
   python extrai_pcat.py --distribuidoras RJ   -> RJ only
-  python extrai_pcat.py --distribuidoras SP --saida <file>   -> SP, only to check against the MVP
 """
 import os
 import argparse
@@ -48,8 +47,22 @@ ANEEL_DADOS_ABERTOS = ROOT / "CE_RJ" / "docs" / "Tarifas"   # componentes-tarifa
 # One entry per PCAT vintage, per distributor. Vintages must be contiguous (no gap, no overlap).
 # Sources of the dates: REH / Notas Tecnicas of each process (see CE_RJ/FAT/README, section 3).
 DISTRIBUIDORAS = {
-    # SP: kept only to check this script against the MVP output (SP/BW/tbl/tarifas)
+    # SP: history from 2021 (open data, agent "ELETROPAULO"); 2024 on from the PCAT of the SP MVP
+    # (SP/BW/src/pcats, read only). Annual adjustment on 04/07.
     "SP": [
+        # 2019 and 2020 left out on purpose: in the open data the published Total TE of these vintages is
+        # above the sum of its items (up to 28 R$/MWh, RJ 2019): one TE item is not published. To be
+        # decided how to carry the difference before loading them (30/11/2026).
+#       {"vigencia": "2019", "ano": 2019, "fonte": "ANEEL",
+#        "inicio": dt.date(2019, 7, 4), "fim": dt.date(2020, 7, 3)},
+#       {"vigencia": "2020", "ano": 2020, "fonte": "ANEEL",
+#        "inicio": dt.date(2020, 7, 4), "fim": dt.date(2021, 7, 3)},
+        {"vigencia": "2021", "ano": 2021, "fonte": "ANEEL",
+         "inicio": dt.date(2021, 7, 4), "fim": dt.date(2022, 7, 3)},
+        {"vigencia": "2022", "ano": 2022, "fonte": "ANEEL",
+         "inicio": dt.date(2022, 7, 4), "fim": dt.date(2023, 7, 3)},
+        {"vigencia": "2023", "ano": 2023, "fonte": "ANEEL",
+         "inicio": dt.date(2023, 7, 4), "fim": dt.date(2024, 7, 3)},
         {"vigencia": "2024", "ano": 2024,
          "arquivo": ROOT / "SP" / "BW" / "src" / "pcats" / "390 PCAT Enel SP 2024 V02.xlsx",
          "inicio": dt.date(2024, 7, 4), "fim": dt.date(2025, 7, 3)},
@@ -62,7 +75,19 @@ DISTRIBUIDORAS = {
     ],
     # RJ: annual adjustment on 15/03 (REH 3.435/2025; Nota Tecnica 33/2026). 2022: extraordinary
     # review from 13/07/2022 (REH 3.064/2022, PIS/COFINS refund). 2023: periodic review (REH 3.177/2023).
+    # 2019: REH 2.519/2019 for 15/03 to 31/03, then REH 2.523/2019 from 01/04 (open data).
     "RJ": [
+        # 2019 and 2020 left out on purpose: in the open data the published Total TE of these vintages is
+        # above the sum of its items (up to 28 R$/MWh, RJ 2019): one TE item is not published. To be
+        # decided how to carry the difference before loading them (30/11/2026).
+#       {"vigencia": "2019_marco", "ano": 2019, "fonte": "ANEEL",
+#        "inicio": dt.date(2019, 3, 15), "fim": dt.date(2019, 3, 31)},
+#       {"vigencia": "2019", "ano": 2019, "fonte": "ANEEL",
+#        "inicio": dt.date(2019, 4, 1), "fim": dt.date(2020, 3, 14)},
+#       {"vigencia": "2020", "ano": 2020, "fonte": "ANEEL",
+#        "inicio": dt.date(2020, 3, 15), "fim": dt.date(2021, 3, 14)},
+        {"vigencia": "2021", "ano": 2021, "fonte": "ANEEL",
+         "inicio": dt.date(2021, 3, 15), "fim": dt.date(2022, 3, 14)},
         {"vigencia": "2022", "ano": 2022, "fonte": "ANEEL",
          "inicio": dt.date(2022, 3, 15), "fim": dt.date(2022, 7, 12)},
         {"vigencia": "2022_extraordinaria", "ano": 2022, "fonte": "ANEEL",
@@ -82,7 +107,19 @@ DISTRIBUIDORAS = {
     # the UBP funds from 26/08/2026 (Despacho ANEEL 3.324/2026), acting as a new vintage.
     # 2022: extraordinary review from 13/07/2022 (REH 3.061/2022, PIS/COFINS refund).
     # 2023: periodic review (REH 3.185/2023).
+    # 2020: REH 2.676/2020 in two vintages, 22/04 to 30/06 and from 01/07 (open data).
     "CE": [
+        # 2019 and 2020 left out on purpose: in the open data the published Total TE of these vintages is
+        # above the sum of its items (up to 28 R$/MWh, RJ 2019): one TE item is not published. To be
+        # decided how to carry the difference before loading them (30/11/2026).
+#       {"vigencia": "2019", "ano": 2019, "fonte": "ANEEL",
+#        "inicio": dt.date(2019, 4, 22), "fim": dt.date(2020, 4, 21)},
+#       {"vigencia": "2020", "ano": 2020, "fonte": "ANEEL",
+#        "inicio": dt.date(2020, 4, 22), "fim": dt.date(2020, 6, 30)},
+#       {"vigencia": "2020_julho", "ano": 2020, "fonte": "ANEEL",
+#        "inicio": dt.date(2020, 7, 1), "fim": dt.date(2021, 4, 21)},
+        {"vigencia": "2021", "ano": 2021, "fonte": "ANEEL",
+         "inicio": dt.date(2021, 4, 22), "fim": dt.date(2022, 4, 21)},
         {"vigencia": "2022", "ano": 2022, "fonte": "ANEEL",
          "inicio": dt.date(2022, 4, 22), "fim": dt.date(2022, 7, 12)},
         {"vigencia": "2022_extraordinaria", "ano": 2022, "fonte": "ANEEL",
@@ -442,7 +479,7 @@ def extrai_distribuidora(dist, vigencias):
 
 def main():
     ap = argparse.ArgumentParser(description="PCAT -> tarifa_long.csv (common, per distributor)")
-    ap.add_argument("--distribuidoras", nargs="+", default=["RJ", "CE"], choices=sorted(DISTRIBUIDORAS))
+    ap.add_argument("--distribuidoras", nargs="+", default=["RJ", "CE", "SP"], choices=sorted(DISTRIBUIDORAS))
     ap.add_argument("--saida", type=Path, default=SAIDA_PADRAO)
     args = ap.parse_args()
 

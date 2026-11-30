@@ -33,7 +33,7 @@ CAMPOS = {
 CAMADAS = {"Tarifa de Aplicação": "TA", "Base Econômica": "BE", "CVA": "CVA"}
 UNIDADES = {"R$/MWh": "MWh", "R$/kW": "kW"}
 # distributor code of the tariff table -> SigNomeAgente of the open data
-AGENTES = {"RJ": "ENEL RJ", "CE": "ENEL CE", "SP": "ENEL SP"}
+AGENTES = {"RJ": "ENEL RJ", "CE": "ENEL CE", "SP": "ELETROPAULO"}   # SP keeps the old name in the open data
 
 # open-data component -> tariff-table column (names not listed here are identical in both)
 COMPONENTES = {
@@ -58,17 +58,22 @@ def le_vigencia(pasta, dist, inicio, fim):
     """TA, BE, CVA and FIN of one vintage, wide (one column per item), keyed by CAMADA + ATRIBUTOS.
 
     pasta  : folder with componentes-tarifarias-<year>.parquet
-    inicio : DatInicioVigencia of the vintage (the file is chosen by its year)
+    inicio : DatInicioVigencia of the vintage (looked up in the file of its year first, then in the
+             others: a vintage is filed under the year of its REH, e.g. CE 22/04/2020 in the 2019 file)
     fim    : expected DatFimVigencia (checked)
     """
-    arquivo = Path(pasta) / f"componentes-tarifarias-{inicio.year}.parquet"
-    if not arquivo.exists():
-        raise FileNotFoundError(f"{arquivo} nao encontrado")
-    bruto = pd.read_parquet(arquivo)
-    df = bruto[(bruto["SigNomeAgente"] == AGENTES[dist])
-               & (bruto["DatInicioVigencia"].astype(str) == inicio.isoformat())]
+    pasta = Path(pasta)
+    candidatos = [pasta / f"componentes-tarifarias-{inicio.year}.parquet"] + sorted(
+        a for a in pasta.glob("componentes-tarifarias-*.parquet") if a.stem[-4:] != str(inicio.year))
+    df = pd.DataFrame()
+    for arquivo in (a for a in candidatos if a.exists()):
+        bruto = pd.read_parquet(arquivo)
+        df = bruto[(bruto["SigNomeAgente"] == AGENTES[dist])
+                   & (bruto["DatInicioVigencia"].astype(str) == inicio.isoformat())]
+        if not df.empty:
+            break
     if df.empty:
-        raise ValueError(f"{dist}: vigencia iniciada em {inicio} ausente em {arquivo.name}")
+        raise ValueError(f"{dist}: vigencia iniciada em {inicio} ausente nos arquivos de {pasta}")
     fins = set(df["DatFimVigencia"].astype(str))
     if fins != {fim.isoformat()}:
         raise ValueError(f"{dist} {inicio}: fim da vigencia na ANEEL {sorted(fins)}, esperado {fim}")
