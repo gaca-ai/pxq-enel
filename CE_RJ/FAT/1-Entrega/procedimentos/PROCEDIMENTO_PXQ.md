@@ -16,9 +16,11 @@ Valores monetários em milhões de reais (MR$), energia em MWh e demanda em MW.
 |---|---|---|
 | SAMP LV | Clientes livres, geradoras e outras distribuidoras: um registro por documento emitido, com a conta contrato | Parte I |
 | SAMP de documentos (`zisu_t_samp_m_dt`) | Clientes cativos: um registro por documento emitido | Parte II |
-| SD | `[RJ]` suprimento à Elektro; `[CE]` não há | A definir |
+| SD | `[RJ]` suprimento à Elektro (`src/SD`, uma aba por mês); `[CE]` não há | Parte I, fonte opcional |
+| TE das permissionárias | `[RJ]` TE da energia comprada pelas permissionárias (`src/TE_PERMISSIONARIAS`, um arquivo por mês) | Parte I, fonte opcional |
 
-As receitas das bases SAMP vêm sem tributos; ICMS, PIS e COFINS vêm em colunas próprias.
+As receitas das bases SAMP vêm sem tributos; ICMS, PIS e COFINS vêm em colunas próprias. O SD e o arquivo da
+TE das permissionárias trazem só a receita, sem tributos.
 
 ---
 
@@ -32,6 +34,9 @@ As receitas das bases SAMP vêm sem tributos; ICMS, PIS e COFINS vêm em colunas
 | `APLICAR_2A_PASSADA` | Como em SP: `True` fecha o bloco 2 na receita |
 | `TOL_DESCONTO_PCT` | Conferência do desconto (Passo 7b): diferença mínima, em proporção do desconto calculado (0,5%) |
 | `TOL_DESCONTO_MIN_AT_BRL`, `TOL_DESCONTO_MIN_BT_BRL` | Diferença mínima em R$ por documento, no grupo A (R$ 10) e na baixa tensão (Parte II) |
+| `DIR_SD`, `ABA_SD` | Pasta do SD e aba do mês (`<mmm><aa>`, ex.: `out26`), montada a partir de `REFERENCIA` |
+| `DEFASAGEM_SD_MESES` | O SD fatura em M o consumo de M−1: tarifa do mês de consumo (1) |
+| `DIR_TE_PERM`, `PADRAO_TE_PERM` | Pasta e nome do arquivo da TE das permissionárias (`<AAAAMM>_TE_<UF>_permissionarias*.xlsx`) |
 
 Os caminhos seguem o nome padrão de cada arquivo: base `src/LV/<MM>.<AAAA>_SAMP_<UF> LV.XLSX`, Informe de
 Gestão em `2-Checks/Informe_Gestao`, tarifas em `common/tbl/tarifas/tarifa_long.csv`.
@@ -43,10 +48,22 @@ Gestão em `2-Checks/Informe_Gestao`, tarifas em `common/tbl/tarifas/tarifa_long
 - Cada linha guarda o número da linha no Excel, para rastrear qualquer valor até a origem.
 - O tipo de faturamento vem do `Código Arquivo`: 05 = faturamento (FAT), 06 = refaturamento (REFAT).
   Código fora desse de-para interrompe o processamento.
+- **TE das permissionárias fora da base.** Documentos de outras distribuidoras (subclasse `REVENDA`) com
+  receita de energia e sem energia nem demanda são a TE da energia comprada pelas permissionárias
+  (confirmado pelo faturamento em 30/11/2026). Saem da base dos livres na leitura; a lista é impressa.
+- **Arquivo da TE das permissionárias.** Cada documento do arquivo do mês vira um documento no formato da base
+  SAMP LV (`Source` = SD), com a conta contrato do documento retirado da base e a energia em
+  `CONS_TE_SUPRIMENTO`. A tarifa é a do mês de consumo (coluna "Válido desde"). `[RJ]` A TE é faturada na conta
+  pai e a TUSD nas contas filhas; a energia do pai é a dos filhos menos o volume do PROINFA definido
+  mensalmente. Por isso, essa energia não é somada de novo (Passo 5). Sem o arquivo, a receita da TE fica fora
+  do P × Q, com aviso.
+- **SD.** Cada aba do mês vira um documento (`Source` = SD), uma linha por item da fatura: TUSD ponta e fora
+  ponta (kWh), demanda ponta e fora ponta (kW) e reativo excedente (kvarh, só no total). Tipo de item fora do
+  de-para interrompe o processamento. Sem a aba do mês, a Parte I segue só com a base SAMP LV, com aviso.
 
-**Conferência.** A energia faturada (ponta + fora ponta) é comparada com a linha "Consumo Faturado
-(Livres)" do Informe de Gestão do mês (aba `2.1_Consumo Faturado`, coluna Total). A diferença é a energia
-faturada fora da base SAMP LV (`[RJ]` suprimento à Elektro).
+**Conferência.** A energia faturada (SAMP LV + SD, ponta + fora ponta) é comparada com a linha "Consumo
+Faturado (Livres)" do Informe de Gestão do mês (aba `2.1_Consumo Faturado`, coluna Total). A energia da TE
+das permissionárias fica fora. `[RJ]` out/2026: 361.719 × 361.861 MWh (142 MWh a identificar).
 
 ## Passo 2 — Separar o que é fornecimento (tarifável × não tarifável)
 
@@ -59,6 +76,7 @@ receita, o equivalente aos lançamentos do BW em SP:
 | `CONS_FPONTA_TUSD` | `RECEITA_FPONTA` | energia (kWh) | fora ponta |
 | `CONS_INTERMED_TUSD`, `CONS_RESERVADO_TUSD`, `CONS_NSA_TUSD` | idem | energia (kWh) | intermediário, reservado, sem posto |
 | `DEM_PONTA`, `DEM_FPONTA`, `DEM_NSA` | `RECEITA_DEM_*` | demanda (kW) | ponta, fora ponta, única |
+| `CONS_TE_SUPRIMENTO` | `RECEITA_TE_SUPRIMENTO` | energia (kWh), TE das permissionárias | sem posto |
 
 Têm tarifa por item só a energia e a demanda. Ficam como **não tarifáveis**, linha a linha:
 
@@ -85,13 +103,14 @@ separador.
 **Subclasse `REVENDA` = uso da distribuição.** São outras distribuidoras conectadas à rede. A categoria é
 `A*_LVAZ`, mas a receita é a tarifa "Distribuição" do PCAT. Essas linhas recebem a modalidade
 Distribuição, a energia sem posto (o PCAT publica uma tarifa única de energia para a Distribuição) e a
-classe "Uso da Distribuição" (classe 09 do Informe de Gestão).
+classe "Uso da Distribuição" (classe 09 do Informe de Gestão). A TE das permissionárias usa a mesma chave,
+valorizada só pela TE (Passo 6).
 
 **Classe principal.** Vem da subclasse (`ZnTemp.`) pelo de-para `RNF/docs/CL_SUB_TAR.xlsx`, o mesmo da RNF de
 CE e RJ. Subclasse sem de-para fica como "(sem de-para)" e é informada.
 
 **Mercado (`Flag Cli.Liv./ Cat.`).** `LVAZ` e `LVVD` = Cliente Livre (detalhado no Passo 4c); `GER` =
-GERAÇÃO; `REVENDA` = DISTRIBUIÇÃO.
+GERAÇÃO; `REVENDA` = DISTRIBUIÇÃO; TE das permissionárias = SUPRIMENTO.
 
 ## Passo 4 — As tarifas homologadas
 
@@ -101,7 +120,11 @@ chave (E/D + P, FP, INT).
 
 **Tarifa do mês.** A base não traz data de leitura nem mês de referência de cada documento. Todas as linhas
 usam a tarifa do mês contábil: as vigências que tocam o mês são ponderadas pelos dias do mês em cada uma.
-Como a ponderação é linear, TA = BE + CVA + FIN continua exata.
+Como a ponderação é linear, TA = BE + CVA + FIN continua exata. O SD e a TE das permissionárias usam a
+mesma regra no mês de consumo: o SD pelo parâmetro `DEFASAGEM_SD_MESES` (`[RJ]` abr/2026 foi faturado com
+54,8% da tarifa de 2026, o peso de mar/2026; com a defasagem, jan a out/2026 batem com a tarifa), a TE pela
+data do próprio arquivo. Na tabela de tarifas do notebook, essas chaves levam o mês como prefixo
+(`AAAA-MM|chave`); a coluna `Chave` da saída continua sem prefixo.
 
 ### A tabela de tarifas comum
 
@@ -120,18 +143,40 @@ nome, FIN = TA − BE − CVA, Desconto Social derivado da Residencial quando o 
   chaves fica zero.
 - O item `TE_ANGRA`, novo em 2026, também é lido nas abas de TE de suprimento.
 
-| Distribuidora | `VIGENCIA` | Início | Fim |
-|---|---|---|---|
-| RJ | 2025 | 15/03/2025 | 14/03/2026 |
-| RJ | 2026 | 15/03/2026 | 14/03/2027 |
-| CE | 2025 | 22/04/2025 | 21/04/2026 |
-| CE | 2026_reajuste | 22/04/2026 | 25/08/2026 |
-| CE | 2026_recalculo | 26/08/2026 | 21/04/2027 |
+- Vigências históricas (para identificar a vigência do refaturamento) vêm dos dados abertos da ANEEL
+  ("Componentes Tarifárias", `CE_RJ/docs/Tarifas/componentes-tarifarias-<ano>.parquet`, lidos por
+  `common/3-Py/le_aneel_componentes.py`); a vigência é procurada em todos os arquivos anuais. Os dados abertos
+  não têm a camada financeira: FIN = TA − BE − CVA. A TE de suprimento às distribuidoras fica como publicada
+  (zero) nessas vigências.
+- O histórico começa em 2021 (decisão de 30/11/2026). Em 2019 e 2020, os dados abertos publicam o total da TE
+  acima da soma dos itens (até 28 R$/MWh): um item não é publicado, e a leitura é barrada. O ganho também é
+  pequeno: com 2021, os refaturamentos sem vigência identificada `[RJ]` caíram de 4.851 para 4.405 documentos.
+- SP entra na tabela comum desde 30/11/2026: 2021 a 2023 pelos dados abertos (agente "ELETROPAULO") e 2024 a
+  2026 pelos PCATs de SP, só lidos.
 
-Conferências do script: TA = BE + CVA + FIN em todas as vigências; vigências contínuas, sem buraco nem
-sobreposição. Rodado para SP, o script reproduz célula a célula a tabela de SP
-(`SP/BW/tbl/tarifas/tarifa_long.csv`). O PCAT 2024 de RJ e CE não foi recebido: não há tarifa para
-refaturamento com referência anterior a 15/03/2025 (RJ) e 22/04/2025 (CE).
+| Distribuidora | `VIGENCIA` | Fonte | Início | Fim |
+|---|---|---|---|---|
+| RJ | 2021 | Dados abertos | 15/03/2021 | 14/03/2022 |
+| RJ | 2022 | Dados abertos | 15/03/2022 | 12/07/2022 |
+| RJ | 2022_extraordinaria | Dados abertos | 13/07/2022 | 14/03/2023 |
+| RJ | 2023 | Dados abertos | 15/03/2023 | 14/03/2024 |
+| RJ | 2024 | Dados abertos | 15/03/2024 | 14/03/2025 |
+| RJ | 2025 | PCAT | 15/03/2025 | 14/03/2026 |
+| RJ | 2026 | PCAT | 15/03/2026 | 14/03/2027 |
+| CE | 2021 | Dados abertos | 22/04/2021 | 21/04/2022 |
+| CE | 2022 | Dados abertos | 22/04/2022 | 12/07/2022 |
+| CE | 2022_extraordinaria | Dados abertos | 13/07/2022 | 21/04/2023 |
+| CE | 2023 | Dados abertos | 22/04/2023 | 21/04/2024 |
+| CE | 2024 | Dados abertos | 22/04/2024 | 21/04/2025 |
+| CE | 2025 | PCAT | 22/04/2025 | 21/04/2026 |
+| CE | 2026_reajuste | PCAT | 22/04/2026 | 25/08/2026 |
+| CE | 2026_recalculo | PCAT | 26/08/2026 | 21/04/2027 |
+| SP | 2021 a 2023 | Dados abertos | 04/07/2021 | 03/07/2024 |
+| SP | 2024 a 2026 | PCAT | 04/07/2024 | 03/07/2027 |
+
+Conferências do script: TA = BE + CVA + FIN em todas as vigências; total da TE e da TUSD = soma dos itens
+(dados abertos); vigências contínuas, sem buraco nem sobreposição. As linhas já existentes não mudam quando
+uma vigência é acrescentada.
 
 **Desconto Social nas vigências de 2025.** Os PCATs de 2025 não publicam o Desconto Social, faturado desde
 jan/2026. A tarifa é derivada da Residencial sem os itens isentos (CDE, CDE Covid, CDE GD), como em SP. A
@@ -144,14 +189,16 @@ tarifa publicada no PCAT.
 Algumas tarifas do PCAT são publicadas por acessante: a TUSDg de cada usina do A2 e a tarifa "Distribuição"
 de cada distribuidora conectada. A base não traz o nome do acessante. A tarifa aplicada (receita ÷
 quantidade) é comparada com a TUSD de cada acessante do mesmo subgrupo, posto e unidade, cheia ou com 50%
-de desconto, e a linha recebe o acessante cuja tarifa coincide.
+de desconto, e a linha recebe o acessante cuja tarifa coincide. Na TE das permissionárias, a comparação é
+com a TE do acessante.
 
 - Quando dois acessantes têm a mesma tarifa (caso comum na Distribuição), o valor da abertura é o mesmo com
   qualquer um deles; a linha recebe o primeiro em ordem alfabética.
 - Linha sem quantidade recebe o acessante já identificado na mesma conta contrato.
 - Linha sem coincidência fica sem tarifa.
 
-É uma inferência: toda linha que passa por aqui vai para a lista de exceções (Passo 7b).
+É uma inferência: toda linha que passa por aqui vai para a lista de exceções (Passo 7b), menos as do SD e da
+TE das permissionárias, em que a distribuidora vem identificada na própria fonte.
 
 ## Passo 4c — Classificação dos livres: APE e fonte incentivada
 
@@ -172,12 +219,17 @@ faturamento mostra os dois, conta contrato a conta contrato:
 A classificação vai para a coluna `Flag Cli.Liv./ Cat.` (`Cliente Livre`, `Cliente Livre APE`, `Cliente
 Livre Fonte Incentivada` ou `Cliente Livre APE Fonte Incentivada`) e para a aba `APE_Fonte_Incentivada` da
 saída (Nº doc., Cta.contrato, classificação e percentual de desconto). A valorização continua pela chave da
-base: as contas APE seguem na lista de exceções até o faturamento confirmar.
+base, e a isenção dos encargos entra no regime APE do Passo 9. `[RJ]` As contas APE são da usina de Angra,
+que a ANEEL manda faturar como autoprodutor, com os subsídios, mesmo com a chave do livre (confirmado pelo
+faturamento em 30/11/2026). Elas seguem na lista de exceções, com motivo próprio.
 
 ## Passo 5 — A quantidade
 
 Energia de kWh para MWh (a tarifa de energia é publicada em R$/MWh); demanda em kW (a tarifa de demanda é
 publicada em R$/kW). No livre, a quantidade e a receita vêm na mesma linha.
+
+A energia da TE das permissionárias fica só em `Consumo TE (kWh)` e `Energia com TE (kWh)`, fora do
+`TOTAL CONSUMO`: é a mesma energia já faturada como TUSD nas contas filhas (Passo 1).
 
 ## Passo 6 — Quais parcelas incidem
 
@@ -186,6 +238,7 @@ publicada em R$/kW). No livre, a quantidade e a receita vêm na mesma linha.
 | Livre (todas as classificações) | energia e demanda | sim | não |
 | Geração | demanda (TUSDg) | sim | não |
 | Distribuição | energia e demanda | sim | não |
+| Suprimento (TE das permissionárias) | energia | não | sim |
 
 Famílias dos itens: as de SP (Fio A, Fio B, Encargos, Perdas, Energia, RI, Outros).
 
@@ -199,15 +252,16 @@ fim da saída como `SEM TARIFA`.
 
 Uma linha tem **associação direta** quando a chave sai só da base (categoria tarifária + coluna) e a tarifa
 aplicada é compatível com a tarifa dessa chave: receita ÷ quantidade entre a TUSD cheia e a TUSD com 100% de
-desconto no fio. Toda linha fora disso vai para a lista de exceções do mês,
+desconto no fio (na TE das permissionárias, a TE da chave). Toda linha fora disso vai para a lista de exceções do mês,
 `2-Checks/lista_excecoes/lista_excecoes_<UF>_<ref>.xlsx`:
 
 | Motivo | O que aconteceu | O processo segue com |
 |---|---|---|
 | `CHAVE SEM TARIFA` | A chave montada não existe no PCAT | A linha fora da conta (`SEM TARIFA`) |
-| `RECLASSIFICADA COMO DISTRIBUIÇÃO` | Subclasse `REVENDA` lida como uso da distribuição | Inferência |
+| `RECLASSIFICADA COMO DISTRIBUIÇÃO` | Subclasse `REVENDA` lida como uso da distribuição (exceto SD e TE das permissionárias) | Inferência |
 | `ACESSANTE INFERIDO PELA TARIFA` | Geradora A2 ou distribuidora: acessante escolhido pela tarifa aplicada | Inferência |
-| `TARIFA APLICADA FORA DA FAIXA DA CHAVE` | A receita não é explicada pela tarifa da chave (ex.: APE) | A chave da base; a diferença vai para a 2ª passada |
+| `TARIFA APLICADA FORA DA FAIXA DA CHAVE` | A receita não é explicada pela tarifa da chave | A chave da base; a diferença vai para a 2ª passada |
+| `APE: ISENÇÃO DE ENCARGOS APLICADA (USINA DE ANGRA)` | Conta APE (Passo 4c), conferida contra a faixa da chave APE | A chave da base, com o regime APE do Passo 9 |
 | `RECEITA SEM QUANTIDADE` | Não há como conferir a tarifa | Resíduo não ajustável |
 | `DESCONTO FORA DE 0%, 50% OU 100%` | Desconto de fonte incentivada atípico na demanda (Passo 4c) | A chave da base |
 | `DESCONTO DIFERENTE DO SUBSCARFI` | O desconto pela tarifa difere do informado na base, num documento da conta | A chave da base |
@@ -249,11 +303,11 @@ Não há faixas de benefício social nos livres; as colunas da Tarifa Social fic
 
 | Etapa | Regra |
 |---|---|
-| APE | Sem linhas próprias na base: a etapa fica zerada (colunas mantidas pelo layout) |
+| APE | Contas APE do Passo 4c (`[RJ]` usina de Angra): sai do bloco 1 a quantidade × (tarifa do livre − tarifa APE), item a item e camada a camada, só nos itens da TUSD em que as duas diferem (encargos isentos: CDE, PROINFA e CDE CONTAS, PRORET 7.1, §18, III). Mesma regra de SP; aqui a isenção vem embutida na tarifa aplicada, não em linhas próprias. `[RJ]` out/2026: −0,33 MR$ |
 | 1ª passada — desconto de fonte incentivada | Livres do grupo A e geradoras (regime `fio`): a diferença entre o bloco 1 e a receita é aplicada só no Fio A e no Fio B, com desconto limitado a [0%, 100%] |
-| 2ª passada | O que sobra é distribuído proporcionalmente entre todos os itens do grupo, até o total igualar a receita. Distribuidoras (regime `uniforme`) só têm esta etapa |
+| 2ª passada | O que sobra é distribuído proporcionalmente entre todos os itens do grupo, até o total igualar a receita. Distribuidoras e TE das permissionárias (regime `uniforme`) só têm esta etapa |
 
-O tamanho da 2ª passada é o indicador de qualidade do processo. A 1ª passada dos livres de fonte
+O tamanho da 2ª passada é o indicador de qualidade do processo (`[RJ]` out/2026: 0,004 MR$ líquida). A 1ª passada dos livres de fonte
 incentivada é comparada, por categoria tarifária, com o `SUBSCARFI`.
 
 ## Passo 10 — Conferências
@@ -271,9 +325,18 @@ resíduo não ajustável, informado.
 
 # Parte II — Clientes cativos (base SAMP de documentos)
 
-A construir. Base: `zisu_t_samp_m_dt`, um registro por documento, com energia e receita por posto, demanda e
-ultrapassagem, SCEE, bandeira e tributos. O subgrupo SAMP identifica as faixas da Tarifa Social (67: até
-80 kWh; 68: acima de 80 kWh), classificando o documento inteiro.
+Em desenvolvimento, em scripts próprios (README, seção 4.1). Base: `zisu_t_samp_m_dt`, um registro por
+documento, com energia e receita por posto, demanda e ultrapassagem, SCEE, bandeira e tributos. O subgrupo
+SAMP identifica as faixas da Tarifa Social (67: até 80 kWh; 68: acima de 80 kWh), classificando o documento
+inteiro. Regras já definidas:
+
+- Extração (29/11/2026): só os demais BT agrupados (tipo de arquivo, classe, modalidade, subgrupo e data do
+  documento); GD, AT, refaturamento, baixa renda, consumo próprio e sem grandeza tarifável documento a
+  documento.
+- Não tarifáveis (30/11/2026): UD/ER = ultrapassagem de demanda (a base não traz energia reativa); Outros =
+  `total_fat` − todas as colunas (CIP, parcelamentos, juros, multas, serviços), até a área explicar a
+  composição.
+- O não explicado fica como está até a área concluir os ajustes nas bases (30/11/2026).
 
 ---
 
@@ -291,8 +354,9 @@ ultrapassagem, SCEE, bandeira e tributos. O subgrupo SAMP identifica as faixas d
 | `Lotes_sem_calendario` | Mantida pelo layout de SP; vazia enquanto a base não trouxer o lote |
 | `APE_Fonte_Incentivada` | Documentos dos livres classificados como APE e/ou fonte incentivada (Passo 4c) |
 
-Diferenças de conteúdo em relação a SP: `Source` = SAMP (em SP: BW ou SD); `Qtd. Cta.contrato` no lugar de
-`Linhas de origem`; `Flag Cli.Liv./ Cat.` com a classificação do Passo 4c, além de GERAÇÃO e DISTRIBUIÇÃO.
+Diferenças de conteúdo em relação a SP: `Source` = SAMP (base SAMP LV) ou SD (SD e TE das permissionárias),
+como em SP (BW ou SD); `Qtd. Cta.contrato` no lugar de
+`Linhas de origem`; `Flag Cli.Liv./ Cat.` com a classificação do Passo 4c, além de GERAÇÃO, DISTRIBUIÇÃO e SUPRIMENTO.
 
 ## Passo 16 — Saída para a Regulação
 
@@ -311,5 +375,7 @@ O de SP vale aqui. Termos de CE e RJ:
 | `ZnTemp.` | Subclasse do cliente no sistema comercial |
 | `SUBSCARFI` | Desconto de fonte incentivada concedido no documento (carga) |
 | `REVENDA` | Subclasse das outras distribuidoras conectadas à rede (uso da distribuição) |
+| SD | Planilha do suprimento a outras distribuidoras faturado fora da base SAMP LV (`[RJ]` Elektro) |
+| TE das permissionárias | TE da energia comprada pelas permissionárias, faturada na conta pai; a TUSD é faturada nas contas filhas |
 | Associação direta | Tarifa obtida só pelos campos da base e compatível com a receita faturada |
 | Lista de exceções | Arquivo mensal com as contas sem associação direta ou com divergência de desconto |
