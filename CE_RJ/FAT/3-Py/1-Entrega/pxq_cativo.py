@@ -23,10 +23,18 @@
 # | `familias` | Itens agrupados nas sete familias, por camada, nos blocos 1 e 2 |
 # | `nao_tarifaveis` | Receita sem tarifa homologada (UD/ER, bandeira, ICMS, PIS, COFINS, Outros) e linhas sem tarifa, agrupadas |
 # | `regulacao` | Bloco 2 em BE, CVA e FIN, item a item (layout PxQ_regulacao) |
+# | `regulacao_mr` | Bloco 2 no formato do Mercado Receita: TipoMercado (Regular, Refaturamento, GD I/II/III/GD0, SCEE), chave, inferencia e colunas do MR |
 # | `controle` | Uma linha: totais da execucao e resultado das conferencias (a consolidacao so roda com livres e cativos OK) |
 #
-# Lista de excecoes (documentos e grupos fora da regra) em Excel, para o faturamento:
-# `2-Checks/lista_excecoes/excecoes_cativo_<UF>_<ref>.xlsx`.
+# Lista de excecoes em Excel, para o faturamento: so os documentos (e grupos dos demais BT) que geram 2a
+# passada (P x Q fora de 3% / R$ 1 da receita, ou chave sem tarifa), com o motivo
+# (`2-Checks/lista_excecoes/excecoes_cativo_<UF>_<ref>.xlsx`). As inferencias que explicam a receita nao
+# sao excecao: aparecem abertas no P x Q, na coluna "Inferência" (decisao de 01/12/2026).
+#
+# GD I, II e III (decisao de 01/12/2026): no faturamento BT convencional de GD, a classe e inferida pela
+# receita (regras do SCEE, Lei 14.300/2022) e o P x Q valoriza o que cada classe paga sobre a energia
+# compensada (GD II: percentual do Fio B do ano; GD III: Fio B, 40% do Fio A, TFSEE e P&D). Sem regra que
+# explique a receita, ou fora desse escopo (refaturamento, AT, outras modalidades, faixas sociais), GD0.
 #
 # Valores em R$ nas tabelas (como nos livres); MR$ nos resumos impressos. Energia em kWh nas tabelas do layout
 # (como nos livres) e MWh nos resumos; demanda em kW. Converter em notebook, se necessario:
@@ -80,6 +88,16 @@ TOL_MINIMO = 0.02                                 # implied energy within 2% of 
 FAIXA_TS_KWH = 80
 FAIXA_DS_KWH = 120
 VALOR_MINIMO_BRL = 1.0                            # below this the revenue cannot identify a vintage
+# GD class inferred by revenue (SCEE rules, Lei 14.300/2022), BT conventional billing documents only
+TIPOS_GD_CLASSIFICA = {"03", "08", "10", "12"}
+CLASSE_GD_DO_TIPO = {"03": "GD0", "04": "GD0", "08": "GD I", "09": "GD I", "10": "GD II", "11": "GD II",
+                     "12": "GD III", "13": "GD III"}
+PCT_FIO_B_GD2 = {2023: 0.15, 2024: 0.30, 2025: 0.45, 2026: 0.60, 2027: 0.75, 2028: 0.90}   # art. 27, by year
+PCT_FIO_A_GD3 = 0.40
+FIO_A_GD3 = ["TUSD_RB", "TUSD_FR", "TUSD_CCT", "TUSD_CCD", "TUSD_CUSD"]   # TUSD items of the FIO A family
+TOL_GD = 0.01                                     # bill value by the rule within 1% of the revenue
+# compensated energy: tested in two fields of the base (kWh)
+COLS_SCEE = ["energia_scee_fp", "enelativainjnaoseaplica"]
 # conferences (R$)
 TOL_CONFERENCIA = 0.01
 
@@ -103,14 +121,14 @@ t0 = time.time()
 for arq in (ARQ_DOC, ARQ_AGR):
     if not arq.exists():
         raise FileNotFoundError(f"{arq} nao encontrado: rodar antes o prepara_base_cativo.py")
-doc = pd.read_parquet(ARQ_DOC, columns=["opbel"] + COD + NUM)
+doc = pd.read_parquet(ARQ_DOC, columns=["opbel"] + COD + NUM + COLS_SCEE)
 doc["opbel"] = doc["opbel"].astype("int64")
 if doc["opbel"].duplicated().any():
     raise ValueError("opbel duplicado na base documento a documento")
 doc["ID"] = doc["opbel"]
 doc["N_DOCS"] = 1
 doc["ORIGEM"] = "DOCUMENTO"
-agr = pd.read_parquet(ARQ_AGR, columns=COD + NUM + ["qtd_documentos"])
+agr = pd.read_parquet(ARQ_AGR, columns=COD + NUM + COLS_SCEE + ["qtd_documentos"])
 agr["opbel"] = -(np.arange(len(agr)) + 1)          # negative IDs: groups of the "demais BT" base
 agr["ID"] = agr["opbel"]
 agr["N_DOCS"] = agr.pop("qtd_documentos").astype("int64")
@@ -121,7 +139,7 @@ gc.collect()
 base["data"] = pd.to_datetime(base["data"], format="%Y%m%d")
 for c in TEXTO_BASE + ["ORIGEM"]:
     base[c] = base[c].astype(str).astype("category")
-base[NUM] = base[NUM].astype("float64")
+base[NUM + COLS_SCEE] = base[NUM + COLS_SCEE].astype("float64")
 TOTAL_FAT_BASE = base["total_fat"].sum()
 print(f"Base: {int(base['N_DOCS'].sum()):,} documentos em {len(base):,} linhas "
       f"({int((base['ORIGEM'] == 'AGRUPADO').sum()):,} grupos dos demais BT), "
@@ -199,6 +217,8 @@ if dup:
 TA_TOTAL = (tar[tar["CAMADA"] == "TA"].assign(T=lambda d: d["Total TUSD"] + d["Total TE"])
             .set_index(["VIGENCIA"] + CHAVE)["T"])
 SUBCLASSES_POR_VIG = tar.groupby("VIGENCIA")["SUBCLASSE"].unique().map(set).to_dict()
+TAR_ITENS = tar.set_index(["VIGENCIA", "CAMADA"] + CHAVE)[ITENS]
+TA_ITENS = TAR_ITENS.xs("TA", level="CAMADA")
 print("Vigencias:", VIG["VIGENCIA"].tolist())
 
 FAMILIA = {
@@ -241,7 +261,7 @@ def desdobra(docs):
     attrs = pd.DataFrame(sg.tolist(), index=docs.index, columns=["SUBGRUPO", "CLASSE", "SUBCLASSE", "SOCIAL"])
     attrs["MODALIDADE"] = docs["modal_tarifaria"].astype(str).map(MODALIDADES)
     cab = pd.concat([docs[["ID", "N_DOCS", "data", "tipo_arquivo", "classe_consumo", "modal_tarifaria",
-                           "subgrupo_tarifa", "subconjunto", "ORIGEM"]], attrs], axis=1)
+                           "subgrupo_tarifa", "subconjunto", "ORIGEM"] + COLS_SCEE], attrs], axis=1)
     partes = []
     for q, r in ENERGIA.items():
         m = (docs[q] != 0) | (docs[r] != 0)
@@ -287,6 +307,13 @@ def desdobra(docs):
 #
 # Faturamento: vigencia da data do documento. Refaturamento: vigencia cuja valorizacao fica mais perto
 # da receita, dentro de `TOL_VIGENCIA`; sem nenhuma, a regra default e o documento vai para as excecoes.
+#
+# GD do faturamento BT convencional (fora das faixas sociais): a classe (GD I, II ou III) e a regra que explica
+# a receita a `TOL_GD`, com o valor da conta = maior entre (energia da rede x tarifa + energia compensada x
+# encargo da classe) e o custo de disponibilidade x tarifa. Encargo: GD I nenhum; GD II percentual do Fio B do
+# ano (Lei 14.300, art. 27); GD III Fio B + 40% do Fio A + TFSEE + P&D. A energia compensada e testada em
+# `energia_scee_fp` e `enelativainjnaoseaplica`. Mais de uma regra explica: vale o tipo de arquivo da base,
+# se for uma delas; senao, GD0. O encargo sobre a energia compensada vira uma linha propria (SCEE).
 #
 # Tarifa Social (67 e 68): os regimes com faixa gratuita, sem ela (toda a energia na Baixa Renda) e o
 # Desconto Social (120 kWh na faixa 01 do Desconto Social, o resto na Residencial) sao candidatos, como as
@@ -336,11 +363,12 @@ def valoriza_candidatas(lin):
     lin["T"] = TA_TOTAL.reindex(pd.MultiIndex.from_frame(lin[["VIGENCIA"] + CHAVE])).values
     lin["QTD_VAL"] = lin["QTD"]
     lin["CONSUMO_MIN_INFERIDO"] = 0.0
+    lin["MINIMO_APLICADO"] = False
+    lin, scee = classifica_gd(lin)
     # GD minimum billing (BT energy, outside the social bands)
     gd = lin["tipo_arquivo"].isin(TIPOS_GD) & (lin["GRANDEZA"] == "ENERGIA") \
         & lin["SUBGRUPO"].str.startswith("B").fillna(False) & (lin["FAIXA"] == "") & (lin["T"] > 0)
     e_rev = lin["REC"] / lin["T"]                                       # MWh implied by revenue
-    lin["MINIMO_APLICADO"] = False
     for m_kwh in MINIMOS_KWH:
         m = m_kwh / 1000.0 * lin["N_DOCS"]
         ok = gd & ~lin["MINIMO_APLICADO"] & (lin["QTD"] < e_rev) & ((e_rev / m - 1).abs() <= TOL_MINIMO)
@@ -352,16 +380,84 @@ def valoriza_candidatas(lin):
     lin["BLOCO1_TA"] = lin["QTD_VAL"] * lin["T"]
     lin["AJUSTE_TS"] = np.where(lin["SOCIAL"].fillna("").str.startswith("TS") & (lin["FAIXA"] == "01")
                                 & lin["SUBCLASSE"].str.contains("Tarifa Social"), -lin["BLOCO1_TA"], 0.0)
-    return lin
+    scee = scee.assign(GD_RECEITA_SEM_ENERGIA=False, BLOCO1_TA=scee["QTD_VAL"] * scee["T"], AJUSTE_TS=0.0)
+    return pd.concat([lin, scee], ignore_index=True)
+
+
+def classifica_gd(lin):
+    """GD class of the BT conventional billing documents by revenue, and the valued quantities of the rule
+    that explains it. Returns (lines with CLASSE_GD / SCEE columns, new SCEE lines)."""
+    lin["CLASSE_GD"] = lin["tipo_arquivo"].astype(str).map(CLASSE_GD_DO_TIPO).fillna("")
+    lin.loc[lin["CLASSE_GD"] != "", "CLASSE_GD"] = "GD0"
+    lin["SCEE"] = ""
+    lin["PCT_FIO_B"] = 0.0
+    elig = (lin["tipo_arquivo"].isin(TIPOS_GD_CLASSIFICA) & (lin["GRANDEZA"] == "ENERGIA")
+            & (lin["MODALIDADE"] == "Convencional") & lin["SUBGRUPO"].str.startswith("B").fillna(False)
+            & (lin["FAIXA"] == "") & (lin["SOCIAL"].fillna("") == "") & (lin["T"] > 0)
+            & (lin["ORIGEM"].astype(str) == "DOCUMENTO") & (lin["REC"] > 0))
+    vazio = lin.iloc[0:0].copy()
+    if not elig.any():
+        return lin, vazio
+    g = lin[elig]
+    ta = TA_ITENS.reindex(pd.MultiIndex.from_frame(g[["VIGENCIA"] + CHAVE]))
+    pct = g["data"].dt.year.map(PCT_FIO_B_GD2).fillna(0.0).values
+    f2 = pct * ta["TUSD_FioB"].values                                                   # R$/MWh
+    f3 = (ta["TUSD_FioB"] + PCT_FIO_A_GD3 * ta[FIO_A_GD3].sum(axis=1) + ta["TUSD_TFSEE"]
+          + ta["TUSD_PeD"]).values
+    net, rec, tt = g["QTD"].values, g["REC"].values, g["T"].values
+    comp = {c: g[c].values / 1000.0 for c in COLS_SCEE}                                 # MWh
+    regras = [("GD I", np.zeros(len(g)), np.zeros(len(g)))] \
+        + [("GD II", f2, comp[c]) for c in COLS_SCEE] + [("GD III", f3, comp[c]) for c in COLS_SCEE]
+    melhor = {}                       # class -> (error, minimum MWh, encargo, compensated energy)
+    for classe, f, e in regras:
+        for m_kwh in (0,) + MINIMOS_KWH:
+            m = m_kwh / 1000.0
+            erro = np.abs(np.maximum(net * tt + e * f, m * tt) / rec - 1)
+            atual = melhor.get(classe)
+            if atual is None:
+                melhor[classe] = [erro, np.full(len(g), m), f.copy(), e.copy()]
+                continue
+            ok = erro < atual[0]
+            atual[0] = np.where(ok, erro, atual[0])
+            atual[1] = np.where(ok, m, atual[1])
+            atual[2] = np.where(ok, f, atual[2])
+            atual[3] = np.where(ok, e, atual[3])
+    explica = {k: v[0] <= TOL_GD for k, v in melhor.items()}
+    n = sum(v.astype(int) for v in explica.values())
+    base_tipo = g["tipo_arquivo"].astype(str).map(CLASSE_GD_DO_TIPO).values
+    unica = np.select([explica["GD I"], explica["GD II"], explica["GD III"]], ["GD I", "GD II", "GD III"], "GD0")
+    base_explica = np.select([base_tipo == k for k in explica], [explica[k] for k in explica], False)
+    classe = np.where(n == 1, unica, np.where((n > 1) & base_explica, base_tipo, "GD0"))
+    m_esc = np.select([classe == k for k in melhor], [melhor[k][1] for k in melhor], 0.0)
+    f_esc = np.select([classe == k for k in melhor], [melhor[k][2] for k in melhor], 0.0)
+    e_esc = np.select([classe == k for k in melhor], [melhor[k][3] for k in melhor], 0.0)
+    classif = classe != "GD0"
+    minimo = classif & (m_esc * tt > net * tt + e_esc * f_esc)        # the availability cost is billed
+    idx = g.index
+    lin.loc[idx, "CLASSE_GD"] = classe
+    lin.loc[idx[classif], "MINIMO_APLICADO"] = True                  # generic minimum rule skipped
+    lin.loc[idx[minimo], "QTD_VAL"] = m_esc[minimo]
+    lin.loc[idx[minimo], "CONSUMO_MIN_INFERIDO"] = m_esc[minimo] - net[minimo]
+    # charge on the compensated energy: one SCEE line per document of GD II / GD III
+    com_scee = classif & ~minimo & (f_esc > 0) & (e_esc > 0)
+    scee = lin.loc[idx[com_scee]].copy()
+    scee["GRANDEZA"], scee["COL"] = "ENERGIA_SCEE", "energia_scee"
+    scee["QTD"], scee["REC"], scee["QTD_VAL"] = 0.0, 0.0, e_esc[com_scee]
+    scee["T"] = f_esc[com_scee]
+    scee["SCEE"] = classe[com_scee]
+    scee["PCT_FIO_B"] = np.where(classe[com_scee] == "GD II", pct[com_scee], 1.0)
+    scee["CONSUMO_MIN_INFERIDO"] = 0.0
+    scee["MINIMO_APLICADO"] = True
+    return lin, scee
 
 
 COLS_LINHA = ["ID", "N_DOCS", "tipo_arquivo", "classe_consumo", "subgrupo_tarifa", "subconjunto", "ORIGEM",
               "SUBGRUPO", "MODALIDADE", "CLASSE", "SUBCLASSE", "SOCIAL", "GRANDEZA", "COL", "POSTO", "UNIDADE",
-              "VIGENCIA", "FAIXA", "QTD", "REC", "T", "QTD_VAL", "CONSUMO_MIN_INFERIDO",
-              "GD_RECEITA_SEM_ENERGIA", "BLOCO1_TA", "AJUSTE_TS"]
+              "VIGENCIA", "FAIXA", "CLASSE_GD", "SCEE", "PCT_FIO_B", "INFERENCIA", "QTD", "REC", "T", "QTD_VAL",
+              "CONSUMO_MIN_INFERIDO", "GD_RECEITA_SEM_ENERGIA", "BLOCO1_TA", "AJUSTE_TS"]
 TEXTO_LINHA = ["tipo_arquivo", "classe_consumo", "subgrupo_tarifa", "subconjunto", "ORIGEM", "SUBGRUPO",
                "MODALIDADE", "CLASSE", "SUBCLASSE", "SOCIAL", "GRANDEZA", "COL", "POSTO", "UNIDADE", "VIGENCIA",
-               "FAIXA"]
+               "FAIXA", "CLASSE_GD", "SCEE", "INFERENCIA"]
 
 
 def valoriza(docs):
@@ -397,7 +493,8 @@ def sumario_por_id(lin):
         SUBCLASSE=("SUBCLASSE", "first"), SOCIAL=("SOCIAL", "first"),
         ENERGIA_MWH=("_E", "sum"), CONSUMO_MIN_INFERIDO_MWH=("CONSUMO_MIN_INFERIDO", "sum"),
         DEMANDA_MW=("_D", "sum"), RECEITA_TARIFAVEL=("REC", "sum"), BLOCO1_TA=("BLOCO1_TA", "sum"),
-        AJUSTE_TS=("AJUSTE_TS", "sum"), SEM_TARIFA=("_SEM_T", "any"), GD_RECEITA_SEM_ENERGIA=("_GD_SE", "any"))
+        AJUSTE_TS=("AJUSTE_TS", "sum"), SEM_TARIFA=("_SEM_T", "any"), GD_RECEITA_SEM_ENERGIA=("_GD_SE", "any"),
+        CLASSE_GD=("CLASSE_GD", "max"))
     r["PXQ"] = r["BLOCO1_TA"] + r["AJUSTE_TS"]
     r["DIFERENCA"] = r["RECEITA_TARIFAVEL"] - r["PXQ"]
     return r
@@ -443,8 +540,23 @@ def valoriza_bloco(docs):
                                  np.where(achou, "IDENTIFICADA PELA TARIFA", "DEFAULT (MES ANTERIOR)"))
     ids["REGIME_TS"] = np.where(~ids["TS"], "", np.where(achou, ids["REGIME"] + " (IDENTIFICADO)",
                                                          ids["REGIME"] + " (DEFAULT)"))
-    esc = cand.merge(ids[["VIGENCIA", "REGIME"]].reset_index(), on=["ID", "VIGENCIA", "REGIME"])
-    return esc, ids.drop(columns=["TS", "REGIME"])
+    esc = cand.merge(ids[["VIGENCIA", "REGIME", "VIG_MOTIVO"]].reset_index(), on=["ID", "VIGENCIA", "REGIME"])
+    esc["INFERENCIA"] = inferencia(esc)
+    return esc.drop(columns="VIG_MOTIVO"), ids.drop(columns=["TS", "REGIME"])
+
+
+def inferencia(lin):
+    """Inferences that explain the revenue, per line (text joined by ' + '); empty = billed as in the base."""
+    partes = [
+        np.where(lin["REGIME"] == "DESCONTO SOCIAL", "Tarifa Social faturada como Desconto Social", ""),
+        np.where(lin["REGIME"] == "SEM GRATUIDADE", "Tarifa Social sem faixa gratuita", ""),
+        np.where(lin["VIG_MOTIVO"] == "IDENTIFICADA PELA TARIFA", "Vigencia do refaturamento identificada pela tarifa",
+                 ""),
+        np.where(lin["CLASSE_GD"].isin(["GD I", "GD II", "GD III"]), "GD classificado pela receita", ""),
+        np.where(lin["CONSUMO_MIN_INFERIDO"] != 0, "Consumo minimo inferido", ""),
+    ]
+    texto = pd.Series([" + ".join(p for p in t if p) for t in zip(*partes)], index=lin.index)
+    return texto
 
 
 # document (or group) header kept for the exception list and the non-tariff revenue
@@ -476,14 +588,33 @@ for c in ["ENERGIA_MWH", "CONSUMO_MIN_INFERIDO_MWH", "DEMANDA_MW", "RECEITA_TARI
 #
 # Pela linearidade do P x Q, a abertura por item e exata no nivel da chave: quantidade valorizada somada
 # por vigencia x chave, vezes a tarifa de cada item nas 4 camadas. A 2a passada fecha cada grupo (tipo de
-# faturamento x GD x chave sem posto x vigencia) na receita, proporcionalmente a todos os itens e camadas
+# faturamento x GD x classe de GD x chave sem posto x vigencia) na receita, proporcionalmente a todos os itens e camadas
 # (TA = BE + CVA + FIN se mantem). As colunas de identificacao do layout (tipo de arquivo, classe SAMP,
 # subgrupo SAMP, subconjunto, origem e coluna da base) so detalham as linhas: o fator e o do grupo.
 
 # %%
-TAR_ITENS = tar.set_index(["VIGENCIA", "CAMADA"] + CHAVE)[ITENS]
-GRUPO = ["FATURAMENTO", "GD", "SUBGRUPO", "MODALIDADE", "CLASSE", "SUBCLASSE_GRUPO", "VIGENCIA"]
-DETALHE_LAYOUT = ["tipo_arquivo", "classe_consumo", "subgrupo_tarifa", "subconjunto", "ORIGEM", "COL"]
+# the GD class (GD I/II/III inferred by revenue, GD0 otherwise) closes on its own: the unexplained revenue of
+# GD0 does not spread over the documents the rules explain (decision of 01/12/2026)
+GRUPO = ["FATURAMENTO", "GD", "CLASSE_GD", "SUBGRUPO", "MODALIDADE", "CLASSE", "SUBCLASSE_GRUPO", "VIGENCIA"]
+DETALHE_LAYOUT = ["tipo_arquivo", "classe_consumo", "subgrupo_tarifa", "subconjunto", "ORIGEM", "COL",
+                  "SCEE", "PCT_FIO_B", "INFERENCIA"]
+
+
+def pesos_scee(g):
+    """Weight of each item per row: 1 on normal lines; on SCEE lines, the share of each item the GD class pays
+    on the compensated energy (GD II: Fio B x percentage of the year; GD III: Fio B, 40% Fio A, TFSEE, P&D)."""
+    w = np.ones((len(g), len(ITENS)))
+    eh = (g["SCEE"] != "").values
+    if eh.any():
+        w[eh] = 0.0
+        col = {i: k for k, i in enumerate(ITENS)}
+        w[eh, col["TUSD_FioB"]] = g.loc[eh, "PCT_FIO_B"].values
+        g3 = (g["SCEE"] == "GD III").values
+        for i in FIO_A_GD3:
+            w[g3, col[i]] = PCT_FIO_A_GD3
+        w[g3, col["TUSD_TFSEE"]] = 1.0
+        w[g3, col["TUSD_PeD"]] = 1.0
+    return w
 
 
 def abre_itens(lin):
@@ -501,9 +632,10 @@ def abre_itens(lin):
     for c in g.columns[g.dtypes == "category"]:
         g[c] = g[c].astype(str)
     partes = [g]
+    w = pesos_scee(g)
     for camada in CAMADAS:
         t = TAR_ITENS.xs(camada, level="CAMADA").reindex(
-            pd.MultiIndex.from_frame(g[["VIGENCIA"] + CHAVE])).fillna(0.0).values
+            pd.MultiIndex.from_frame(g[["VIGENCIA"] + CHAVE])).fillna(0.0).values * w
         partes.append(pd.DataFrame(g["QTD_VAL"].values[:, None] * t, columns=[f"{camada}|BL1|{i}" for i in ITENS]))
         partes.append(pd.DataFrame(-g["QTD_TS"].values[:, None] * t, columns=[f"{camada}|AJTS|{i}" for i in ITENS]))
     res = pd.concat(partes, axis=1)
@@ -546,15 +678,19 @@ print(f"Abertura por item: {len(itens):,} linhas | 2a passada liquida "
 # | Energia com TUSD e com TE (kWh) | energia valorizada (inclui o consumo minimo inferido do GD) |
 # | Regime de ajuste | "uniforme" (2a passada proporcional em todos os itens) |
 # | Ajuste Tarifa Social (R$) | faixa gratuita da Tarifa Social (negativo) |
+# | Tipo de mercado (MR) | coluna nova: TipoMercado do Mercado Receita (Regular, Refaturamento - Regular, Sistema de Compensação GD I/II/III/GD0, "- Refaturamento", "- SCEE") |
+# | Inferência | coluna nova: o que foi inferido para explicar a receita (vazio = faturado como na base) |
+# | Linhas SCEE | encargo da classe de GD sobre a energia compensada: sem receita propria (a receita esta na linha de energia do mesmo grupo), quantidade em "Energia com TUSD" |
 # | APE, % desconto no fio e 1a passada | zerados (nao se aplicam ao cativo) |
 
 # %%
 SUFIXO_POSTO = {"Ponta": "P", "Fora ponta": "FP", "Intermediário": "INT", NSA: ""}
-GRP_QUANT_TXT = {"cons_ponta_tusd": "Consumo ponta TUSD", "cons_fponta_tusd": "Consumo fora ponta TUSD",
+GRP_QUANT_TXT = {"energia_scee": "Energia compensada SCEE (encargo da classe de GD)",
+                 "cons_ponta_tusd": "Consumo ponta TUSD", "cons_fponta_tusd": "Consumo fora ponta TUSD",
                  "cons_intermed_tusd": "Consumo intermediario TUSD",
                  "cons_reservado_tusd": "Consumo horario reservado TUSD", "cons_nsa_tusd": "Consumo sem posto TUSD",
                  "dem_ponta": "Demanda ponta", "dem_fponta": "Demanda fora ponta", "dem_nsa": "Demanda unica"}
-RECEITA_DA_COL = {**ENERGIA, **DEMANDA}
+RECEITA_DA_COL = {**ENERGIA, **DEMANDA, "energia_scee": "sem receita propria (SCEE)"}
 
 
 def identifica(df):
@@ -573,6 +709,16 @@ def identifica(df):
     df["FLAG_MERCADO"] = "Cliente Cativo"
     df["CLASSE_SUBCLASSE"] = df["classe_consumo"].astype(str)
     df["TIPO_FATURAMENTO"] = np.where(tp.isin(TIPOS_REFAT), "REFAT", "FAT")
+    # market type of the Mercado Receita: regular, re-billing, GD class and the SCEE charge of GD II / III
+    refat = tp.isin(TIPOS_REFAT)
+    gd = df["CLASSE_GD"].astype(str) if "CLASSE_GD" in df else pd.Series("", index=df.index)
+    scee = df["SCEE"].astype(str) if "SCEE" in df else pd.Series("", index=df.index)
+    df["TIPO_MERCADO"] = np.select(
+        [scee != "", (gd != "") & refat, gd != "", refat],
+        ["Sistema de Compensação " + scee + " - SCEE", "Sistema de Compensação " + gd + " - Refaturamento",
+         "Sistema de Compensação " + gd, "Refaturamento - Regular"], default="Regular")
+    if "INFERENCIA" not in df:
+        df["INFERENCIA"] = ""
     return df
 
 
@@ -601,10 +747,12 @@ itens["CONSUMO_TUSD"] = np.where(eh_e, itens["QTD"] * 1000.0, 0.0)          # kW
 itens["CONSUMO_TE"] = itens["CONSUMO_TUSD"]
 itens["DEMANDA"] = np.where(eh_e, 0.0, itens["QTD"])                          # kW
 itens["ENERGIA_COM_TUSD"] = np.where(eh_e, itens["QTD_VAL"] * 1000.0, 0.0)  # kWh valued
-itens["ENERGIA_COM_TE"] = itens["ENERGIA_COM_TUSD"]
+# SCEE lines: the compensated energy pays only TUSD items (no TE)
+itens["ENERGIA_COM_TE"] = np.where(itens["SCEE"] != "", 0.0, itens["ENERGIA_COM_TUSD"])
 
 CHAVES_DO_GRUPO = ["SOURCE", "CLASSE_PRINCIPAL", "CATEGORIA_TARIFA", "OPERACAO", "OPERACAO_TXT", "FLAG_MERCADO",
-                   "CLASSE_SUBCLASSE", "CHAVE", "TIPO_FATURAMENTO", "SUBOPERACAO", "SUBOPERACAO_TXT"]
+                   "CLASSE_SUBCLASSE", "CHAVE", "TIPO_FATURAMENTO", "SUBOPERACAO", "SUBOPERACAO_TXT", "TIPO_MERCADO",
+                   "INFERENCIA"]
 COLS_VALOR = [c for c in itens.columns if c.count("|") == 2]
 SOMA = ["N_DOCS", "CONSUMO_TUSD", "CONSUMO_TE", "DEMANDA", "REC", "SEGUNDA_PASSADA", "RESIDUO_NAO_AJUSTAVEL",
         "ENERGIA_COM_TUSD", "ENERGIA_COM_TE"] + COLS_VALOR
@@ -636,10 +784,10 @@ ident = ident.copy()                                  # de-fragment after the co
 
 IDENTIFICACAO = ["CHAVE", "CLASSE_PRINCIPAL", "CATEGORIA_TARIFA", "GRP_MONT", "GRP_QUANT",
                  "GRP_QUANT_TXT", "OPERACAO", "OPERACAO_TXT", "SUBOPERACAO", "SUBOPERACAO_TXT",
-                 "FLAG_MERCADO", "CLASSE_SUBCLASSE", "TIPO_FATURAMENTO", "LINHAS_ORIGEM",
-                 "CONSUMO_TUSD", "CONSUMO_TE", "DEMANDA", "TOTAL_CONSUMO", "TOTAL_DEMANDA",
+                 "FLAG_MERCADO", "CLASSE_SUBCLASSE", "TIPO_FATURAMENTO", "TIPO_MERCADO", "INFERENCIA",
+                 "LINHAS_ORIGEM", "CONSUMO_TUSD", "CONSUMO_TE", "DEMANDA", "TOTAL_CONSUMO", "TOTAL_DEMANDA",
                  "RECEITA_BRL", "CALCULADO_TA", "DIFERENCA_BRL", "PCT_AJUSTE"]
-ROTULO = {"SOURCE": "Source", "CHAVE": "Chave", "CLASSE_PRINCIPAL": "Classe principal",
+ROTULO = {"TIPO_MERCADO": "Tipo de mercado (MR)", "INFERENCIA": "Inferência","SOURCE": "Source", "CHAVE": "Chave", "CLASSE_PRINCIPAL": "Classe principal",
           "CATEGORIA_TARIFA": "Categoria tarifa", "GRP_MONT": "Grp.estatísts.mont.",
           "GRP_QUANT": "Grp.estatísts.quant.", "GRP_QUANT_TXT": "Grp.estatísts.quant. TEXTO",
           "OPERACAO": "Operação principal", "OPERACAO_TXT": "Operação principal TEXTO",
@@ -672,7 +820,9 @@ NT_COLS = {"receita_ult_dem_ponta": ("RECEITA_ULT_DEM_PONTA", "ULT_DEM_PONTA", "
            "receita_bandeira": ("RECEITA_BANDEIRA", "", "Bandeira tarifaria"),
            "icms": ("ICMS", "", "ICMS"), "pis": ("PIS", "", "PIS"), "cofins": ("COFINS", "", "COFINS"),
            "OUTROS": ("OUTROS", "", "Outros (TOTAL_FAT menos as demais colunas)")}
-CHAVES_NT = ["tipo_arquivo", "classe_consumo", "subgrupo_tarifa", "subconjunto", "ORIGEM"]
+CHAVES_NT = ["tipo_arquivo", "classe_consumo", "subgrupo_tarifa", "subconjunto", "ORIGEM", "CLASSE_GD"]
+out["CLASSE_GD"] = out["CLASSE_GD"].astype(object).where(out["CLASSE_GD"].notna(), "").astype(str)
+out.loc[out["tipo_arquivo"].isin(TIPOS_GD) & (out["CLASSE_GD"] == ""), "CLASSE_GD"] = "GD0"
 partes = []
 for col, (mont, quant, texto) in NT_COLS.items():
     m = out[col].abs() > 1e-9
@@ -743,6 +893,7 @@ def monta_aba(colunas_b1, colunas_b2, extra=None, extra_b1=None):
         nt[c] = g2[c].sum()
     nt = nt.reset_index()
     nt["CHAVE"] = np.where(nt["SITUACAO"] == "SEM TARIFA", "(chave sem tarifa na tabela de tarifas)", "")
+    nt["TIPO_MERCADO"] = g2["TIPO_MERCADO"].agg(junta).values
     nt["TARIFAVEL_TXT"] = nt["SITUACAO"]
     nt = nt.reindex(columns=corpo.columns)
     nt[[c for c in corpo.columns if c.startswith("[")]] = np.nan
@@ -777,18 +928,94 @@ aba_nao_tarifaveis = fora[list(COLS_NT)].rename(columns=COLS_NT)
 aba_nao_tarifaveis.insert(0, "Source", SOURCE)
 
 # %% [markdown]
+# ### Regulacao no formato do Mercado Receita
+#
+# Dimensoes do Mercado Receita (TipoMercado, Modalidade, Subgrupo, Classe, Subclasse, Detalhe, Agente, Posto,
+# OPCAO, AnoMes) mais a inferencia; quantidades D (kW), TUSD_E e TE_E (MWh, energia valorizada); bloco 2 nas
+# colunas do MR pelo de-para de SP (`SP/BW/3-Py/2-Checks/gera_de_para_regulacao_MR.py`): BE na coluna economica,
+# CVA na `CVA_*`, FIN na `FinCT_*`. Itens na mesma coluna sao somados (ex.: TUSD_PeD + TE_PeD -> PeD); item
+# sem coluna no MR fica com o nome do P x Q ("<camada> <item>"). Valores em R$.
+
+# %%
+# PxQ item -> (MR economic column, MR CVA column, MR FinCT column); None = no column in the MR
+DE_PARA_MR = {
+    "TUSD_RB": ("TUST_RB", "CVA_TUST_RB", "finCT_TUST_RB"),
+    "TUSD_FR": ("TUST_FR", "CVA_TUST_FR", "finCT_TUST_FR"),
+    "TUSD_CCT": ("Conexao_T", None, "FinCT_Conexao_T"),
+    "TUSD_CCD": ("Conexao_D", None, "FinCT_Conexao_D"),
+    "TUSD_CUSD": ("CUSD", None, "FinCT_CUSD"),
+    "TUSDG_T": ("TUSDG_T", "CVA_TUSDG_T", "FINCT_TUSDG_T"),
+    "TE_TRANSPORTE_ITAIPU": ("ITAIPU", "CVA_TranItaipu", "FinCT_Itaipu"),
+    "TE_TUST_ITAIPU": ("TUST_ITAIPU", "CVA_TUST_ITAIPU", "FINCT_TUST_ITAIPU"),
+    "TE_TUST_CI": ("TUST_CI", "CVA_TUST_CI", "FINCT_TUST_CI"),
+    "TUSD_FioB": ("DISTRIBUICAO", None, "FinCT_ParcelaB"),
+    "TUSD_CDE_COVID": ("covidTusdEco", "CVA_CovidTusd", "FinCT_CDECOVIDTUSD"),
+    "TUSD_TFSEE": ("TFSEE", None, "finCT_TFSEE"),
+    "TUSD_PeD": ("PeD", None, "FinCT_Ped"),
+    "TE_PeD": ("PeD", None, "FinCT_Ped"),
+    "TUSD_ONS": ("ONS", None, "FinCT_ONS"),
+    "TUSD_CCC": ("CCC", "CVA_CCC", "FinCT_CCC"),
+    "TUSD_CDE": ("CDE", "CVA_CDE", "FinCT_CDE"),
+    "TUSD_PROINFA": ("PROINFA", "CVA_PROINFA", "finCT_PROINFA"),
+    "Liminar1": (None, "CVA_liminar", "FINCT_Liminar"),
+    "TUSDG_ONS": ("TUSDG_ONS", "CVA_TUSDG_ONS", "FINCT_TUSDG_ONS"),
+    "TE_CDE_COVID": ("covidTeEco", "CVA_CovidTe_ou_CVA_CDE_E", "FinCT_CDECOVIDTE_ou_FinCT_CDE_E"),
+    "TE_CDE_ELET": ("CDE_Elet_Eco", "CVA_CDE_Elet", "FinCT_CDE_Elet"),
+    "TE_CDE_GD": ("CDE_GD_Eco", "CVA_CDE_GD", "FinCT_CDE_GD"),
+    "TE_ESSERR": ("ESSERR", "CVA_ESSERR", "FinCT_ESSERR"),
+    "TE_CFURH": ("CFURH", "CVA_CFURH", "FinCT_CFURH"),
+    "TUSD_PT": ("perdastec", "CVA_perdastec", "FinCT_perdastec"),
+    "TUSD_Per_RB_D": ("perdasrb_d", "CVA_perdasrb_d", "FINCT_perdasrb_d"),
+    "TUSD_PNT": ("perdasnt", "CVA_perdasnt", "FinCT_perdasnt"),
+    "TE_Per_RB": ("perdasrb_c", "CVA_perdasrb_c", "FINCT_perdasrb_c"),
+    "TE_ENERGIA": ("EnergiaRevenda", "CVA_EnergiaRevenda", "FinCT_EnergiaRevenda"),
+    "TE_ANGRA": ("ANGRA_Eco", "CVA_ANGRA", "FinCT_ANGRA"),
+    "TUSD_RI": ("RI", None, "FINCT_RI"),
+    "TUSD Outros": ("OUTROS", None, None),
+    "TUSD Subsidio": (None, None, "FinCT_Subsidio"),
+    "TE Subsidio": (None, None, "FinCT_Subsidio"),
+    "TUSD BENEFICIO_L14299": ("Subs_BENEFICIO_L14299_TUSD", None, None),
+    "TE BENEFICIO_L14299": ("Subs_BENEFICIO_L14299_TE", None, None),
+}
+sem_de_para_mr = [i for i in ITENS if i not in DE_PARA_MR]
+if sem_de_para_mr:
+    raise ValueError(f"item(ns) sem de-para para o Mercado Receita: {sem_de_para_mr}")
+COL_MR = {}                                       # "<camada>|BL2|<item>" -> MR column
+for camada, k in (("BE", 0), ("CVA", 1), ("FIN", 2)):
+    for i in ITENS:
+        COL_MR[f"{camada}|BL2|{i}"] = DE_PARA_MR[i][k] or f"{camada} {i}"
+DIM_MR = {"TIPO_MERCADO": "TipoMercado", "MODALIDADE": "Modalidade", "SUBGRUPO": "Subgrupo", "CLASSE": "Classe",
+          "SUBCLASSE": "Subclasse", "DETALHE_MR": "Detalhe", "AGENTE_MR": "Agente", "POSTO": "Posto",
+          "OPCAO_MR": "OPÇÃO", "ANOMES": "AnoMes", "INFERENCIA": "Inferência"}
+mr = itens.assign(DETALHE_MR=np.where(itens["SCEE"] != "", "SCEE", NSA), AGENTE_MR=NSA, OPCAO_MR="CATIVO",
+                  ANOMES=pd.Timestamp(f"{REF}-01"),
+                  D=np.where(itens["UNIDADE"] == "kW", itens["QTD_VAL"], 0.0),
+                  TUSD_E=itens["ENERGIA_COM_TUSD"] / 1000.0, TE_E=itens["ENERGIA_COM_TE"] / 1000.0,
+                  TOTAL_TA=itens[[f"TA|BL2|{i}" for i in ITENS]].sum(axis=1))
+_valores = mr[list(COL_MR)].T.groupby(pd.Series(COL_MR)).sum().T          # items sharing an MR column summed
+ORDEM_MR = list(dict.fromkeys(COL_MR.values()))
+mr = pd.concat([mr[list(DIM_MR) + ["D", "TUSD_E", "TE_E", "REC", "TOTAL_TA"]], _valores[ORDEM_MR]], axis=1)
+aba_regulacao_mr = (mr.groupby(list(DIM_MR), sort=False, dropna=False).sum().reset_index()
+                    .rename(columns={**DIM_MR, "REC": "RECEITA DE FORNECIMENTO",
+                                     "TOTAL_TA": "Total com Tar de aplicação"}))
+aba_regulacao_mr.insert(0, "Distribuidora", UF)
+aba_regulacao_mr.insert(0, "Source", SOURCE)
+
+# %% [markdown]
 # ## Passo 8 - Conferencias
 #
 # | Conferencia | O que garante |
 # |---|---|
 # | 1. Bloco 2 = receita, grupo a grupo da 2a passada (exceto residuo nao ajustavel) | A abertura fecha no faturado |
 #
-# A 2a passada fecha cada grupo (tipo de faturamento x GD x chave sem posto x vigencia) com um fator unico.
+# A 2a passada fecha cada grupo (tipo de faturamento x GD x classe de GD x chave sem posto x vigencia) com um
+# fator unico.
 # As linhas do layout detalham o grupo (posto, tipo de arquivo, classe e subgrupo SAMP, subconjunto, origem):
 # linha a linha, o bloco 2 nao e igual a receita; a soma do grupo e.
 # | 2. TA = BE + CVA + FIN no bloco 2 | As camadas continuam coerentes depois do ajuste |
 # | 3. Tarifavel + nao tarifavel = `total_fat` da base | Nenhum real se perdeu no desdobramento |
 # | 4. Regulacao: receita e BE + CVA + FIN x Componentes | A saida de Regulacao e a mesma abertura |
+# | 5. Regulacao MR: soma das colunas do MR = TA do bloco 2 | Nenhum item ficou fora do de-para |
 
 # %%
 MR = 1e6
@@ -802,8 +1029,10 @@ d3 = abs(tarifavel + nao_tarifavel - TOTAL_FAT_BASE)
 d4 = max(abs(aba_regulacao[ROTULO["RECEITA_BRL"]].sum() - aba_componentes[ROTULO["RECEITA_BRL"]].sum()),
          (aba_regulacao[COLS_ITENS_REG].sum(axis=1).iloc[:len(ident)]
           - aba_componentes[[f"[2] {i}" for i in ITENS]].sum(axis=1).iloc[:len(ident)]).abs().max())
+d5 = abs(aba_regulacao_mr[ORDEM_MR].to_numpy().sum() - B2["TA"].to_numpy().sum())
 CONFERENCIAS = {"1. bloco 2 x receita, grupo a grupo": d1, "2. TA = BE + CVA + FIN no bloco 2": d2,
-                "3. tarifavel + nao tarifavel x total_fat": d3, "4. regulacao x componentes": d4}
+                "3. tarifavel + nao tarifavel x total_fat": d3, "4. regulacao x componentes": d4,
+                "5. regulacao MR x TA do bloco 2": d5}
 for k, v in CONFERENCIAS.items():
     print(f"{k:.<45} diferenca maxima R$ {v:,.6f}")
 OK = all(v <= TOL_CONFERENCIA for v in CONFERENCIAS.values())
@@ -826,31 +1055,28 @@ print(resumo.round(3).to_string())
 # %% [markdown]
 # ## Passo 9 - Lista de excecoes (Excel, para o faturamento)
 #
-# Um motivo por documento (ou grupo dos demais BT), por prioridade. Regras do script de desenvolvimento,
-# sem alteracao (a lista esta em revisao).
+# So os documentos (e grupos dos demais BT) que geram 2a passada: P x Q fora de `TOL_TARIFA` da receita
+# (e diferenca de pelo menos R$ 1) ou chave sem tarifa. Um motivo por linha, o primeiro que se aplica.
+# As inferencias que explicam a receita nao entram (estao abertas no P x Q, coluna "Inferência").
 
 # %%
-fora_tar = (out["DIFERENCA"].abs() > TOL_TARIFA * out["RECEITA_TARIFAVEL"].abs()) \
-    & (out["DIFERENCA"].abs() >= VALOR_MINIMO_BRL)
-out["MOTIVO"] = np.select(
-    [out["SUBGRUPO"].astype(str).isin(["", "nan"]) | out["MODALIDADE"].astype(str).isin(["", "nan"])
-     | out["SEM_TARIFA"],
-     out["VIG_MOTIVO"].astype(str).eq("DEFAULT (MES ANTERIOR)") & out["RECEITA_TARIFAVEL"].abs().ge(VALOR_MINIMO_BRL),
-     out["GD_RECEITA_SEM_ENERGIA"],
-     out["SOCIAL"].astype(str).eq("BR_ANTIGA") & fora_tar,
-     out["tipo_arquivo"].isin(TIPOS_GD) & fora_tar,
-     out["REGIME_TS"].astype(str).str.startswith("SEM GRATUIDADE"),
-     out["REGIME_TS"].astype(str).str.startswith("DESCONTO SOCIAL"),
-     out["ENERGIA_MWH"].eq(0) & out["DEMANDA_MW"].eq(0) & out["RECEITA_TARIFAVEL"].abs().ge(VALOR_MINIMO_BRL),
-     out["total_fat"].eq(0) & out["RECEITA_TARIFAVEL"].abs().ge(VALOR_MINIMO_BRL),
-     fora_tar,
-     out["CONSUMO_MIN_INFERIDO_MWH"].ne(0)],
-    ["CHAVE SEM TARIFA", "VIGENCIA NAO IDENTIFICADA (DEFAULT)", "GD: RECEITA SEM ENERGIA",
-     "BAIXA RENDA ANTIGA (CASCATA NAO MODELADA)", "GD: TARIFA FORA DA FAIXA (COMPENSACAO NAO MODELADA)",
-     "TARIFA SOCIAL SEM FAIXA GRATUITA (TARIFA BAIXA RENDA)",
-     "SUBGRUPO DA TARIFA SOCIAL FATURADO COMO DESCONTO SOCIAL", "RECEITA SEM QUANTIDADE",
-     "TOTAL_FAT ZERO COM RECEITA", "TARIFA APLICADA FORA DA FAIXA DA CHAVE", "GD: CONSUMO MINIMO INFERIDO"],
-    default="")
+sem_chave = out["SUBGRUPO"].astype(str).isin(["", "nan"]) | out["MODALIDADE"].astype(str).isin(["", "nan"]) \
+    | out["SEM_TARIFA"]
+gera_2a = ((out["DIFERENCA"].abs() > TOL_TARIFA * out["RECEITA_TARIFAVEL"].abs())
+           & (out["DIFERENCA"].abs() >= VALOR_MINIMO_BRL)) | (sem_chave & out["RECEITA_TARIFAVEL"].abs().ge(VALOR_MINIMO_BRL))
+eh_gd = out["tipo_arquivo"].isin(TIPOS_GD)
+out["MOTIVO"] = np.where(gera_2a, np.select(
+    [sem_chave,
+     out["VIG_MOTIVO"].astype(str).eq("DEFAULT (MES ANTERIOR)"),
+     eh_gd & out["GD_RECEITA_SEM_ENERGIA"],
+     out["SOCIAL"].astype(str).eq("BR_ANTIGA"),
+     eh_gd,
+     out["ENERGIA_MWH"].eq(0) & out["DEMANDA_MW"].eq(0),
+     out["total_fat"].eq(0)],
+    ["CHAVE SEM TARIFA", "VIGENCIA NAO IDENTIFICADA (DEFAULT)", "GD0: RECEITA ACIMA DA ENERGIA (NENHUMA REGRA EXPLICA)",
+     "BAIXA RENDA ANTIGA (CASCATA NAO MODELADA)", "GD0: TARIFA FORA DA FAIXA (NENHUMA REGRA EXPLICA)",
+     "RECEITA SEM QUANTIDADE", "TOTAL_FAT ZERO COM RECEITA"],
+    default="TARIFA APLICADA FORA DA FAIXA DA CHAVE"), "")
 exc = out[out["MOTIVO"] != ""].copy()
 exc["opbel"] = exc["opbel"].where(exc["ORIGEM"].astype(str) == "DOCUMENTO")       # groups have no document
 exc["TARIFA_IMPLICITA_R$/MWh"] = np.where(exc["ENERGIA_MWH"] != 0, exc["RECEITA_TARIFAVEL"] / exc["ENERGIA_MWH"],
@@ -861,6 +1087,7 @@ res_exc = exc.groupby("MOTIVO", observed=True).agg(
     Receita_abs_MR=("RECEITA_TARIFAVEL", lambda s: s.abs().sum()),
     Diferenca_liq_MR=("DIFERENCA", "sum"),
     Diferenca_abs_MR=("DIFERENCA", lambda s: s.abs().sum()))
+res_exc.loc["Total"] = res_exc.sum()
 res_exc[res_exc.columns[2:]] /= MR
 print(res_exc.round(3).to_string())
 
@@ -870,7 +1097,7 @@ print(res_exc.round(3).to_string())
 # %%
 DIR_SAIDA.mkdir(parents=True, exist_ok=True)
 TABELAS = {"componentes": aba_componentes, "componentes_be": aba_componentes_be, "familias": aba_familias,
-           "nao_tarifaveis": aba_nao_tarifaveis, "regulacao": aba_regulacao}
+           "nao_tarifaveis": aba_nao_tarifaveis, "regulacao": aba_regulacao, "regulacao_mr": aba_regulacao_mr}
 for nome, df in TABELAS.items():
     df = df.copy()
     for c in df.columns[df.dtypes == object]:
