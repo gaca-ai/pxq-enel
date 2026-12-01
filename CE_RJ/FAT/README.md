@@ -22,7 +22,7 @@ Valores monetários em milhões de reais (MR$), energia em MWh e demanda em MW.
 | Fontes do faturamento | Extração do SAP BW (csv por lançamento) + planilha do SD | Três bases do sistema comercial: **livres e geradoras** (SAMP LV, um registro por documento emitido); **cativos** (SAMP de documentos, tabela `zisu_t_samp_m_dt`, Parte II do notebook); **SD** (`[RJ]` um cliente, a Elektro, em planilha mensal; `[CE]` não há). `[RJ]` A TE da energia comprada pelas permissionárias vem num arquivo mensal próprio. SD e TE entram na Parte I como fontes opcionais |
 | Granularidade | Lançamento do BW (código ZQC/ZQD), agregado | Documento (fatura); nos livres com a conta contrato, nos cativos só com o número do documento (`opbel`), sem identificador de cliente. Cada documento é desdobrado em uma linha por grandeza (energia por posto, demanda por posto) |
 | Chave tarifária | Montada a partir de subgrupo, modalidade, classe, subclasse, detalhe e posto do BW | Montada a partir da categoria tarifária do documento (`Ctg.tar.`, ex.: `A4_LVVD`) e da coluna de cada grandeza (posto e unidade) |
-| Acessantes com tarifa própria | Na planilha do SD | Na base de livres: geradoras A2 (TUSDg por usina) e outras distribuidoras (subclasse `REVENDA`, tarifa "Distribuição"); o acessante é identificado pela tarifa aplicada (na TE das permissionárias, pela TE) |
+| Acessantes com tarifa própria | Na planilha do SD | Na base de livres: geradoras A2 (TUSDg por usina) e outras distribuidoras (subclasse `REVENDA`, tarifa "Distribuição"); o acessante é identificado pela tarifa aplicada (na TE das permissionárias, pela TE). `[RJ]` Nas distribuidoras, pelo cadastro de clientes do faturamento, que serve só para identificação |
 | Fonte incentivada | Desconto estimado (1ª passada) | Desconto aplicado na 1ª passada e conferido, documento a documento, contra o desconto informado na base (`SUBSCARFI`); percentual de cada cliente inferido pela tarifa de demanda |
 | APE | Linhas de isenção do BW (regime APE) | Sem marcação na base; identificado pela tarifa aplicada na energia fora ponta, igual à tarifa APE do PCAT. Regime APE com a mesma regra de SP, com a isenção embutida na tarifa. `[RJ]` usina de Angra, confirmada pelo faturamento |
 | Tarifa proporcional | Calendário de leitura por lote | Base sem data de leitura nem mês de referência: tarifa do mês contábil (vigências ponderadas pelos dias do mês). SD e TE das permissionárias: tarifa do mês de consumo |
@@ -64,12 +64,12 @@ p_x_q/
     │   │   └── gd/               classificação suspeita da GD pela receita
     │   ├── 3-Py/
     │   │   ├── README_py.md      inventário do código de SP reaproveitável
-    │   │   ├── 1-Entrega/separa_subconjuntos_cativo.py  base dos cativos -> subconjuntos
+    │   │   ├── 1-Entrega/        prepara_base_cativo.py (base -> 2 parquets), pxq_cativo.py (P × Q dos cativos)
     │   │   └── 2-Checks/         pxq_cativo_documento.py, classifica_gd.py
     │   ├── tbl/                  tabelas do processo
     │   └── src/                  arquivos de origem (fora do Git)
     │       ├── LV/               base SAMP LV do mês (livres e geradoras)
-    │       ├── CAT/              base SAMP de documentos dos cativos e subconjuntos/
+    │       ├── CAT/              base SAMP de documentos dos cativos e os 2 parquets preparados
     │       ├── de-para_samp/     de-para dos códigos SAMP
     │       ├── PCAT/CE, PCAT/RJ  PCATs e notas técnicas
     │       └── MR_Reajuste/      Mercado Receita dos reajustes
@@ -88,8 +88,12 @@ p_x_q/
 | `src/LV/<MM>.<AAAA>_SAMP_<UF> LV.XLSX` | Base de livres e geradoras do mês |
 | `src/SD/*.xlsx` | `[RJ]` SD da Elektro, uma aba por mês (`<mmm><aa>`) |
 | `src/TE_PERMISSIONARIAS/<AAAAMM>_TE_<UF>_permissionarias*.xlsx` | `[RJ]` TE da energia comprada pelas permissionárias, do mês |
+| `src/cadastro/SAMP_Arquivos_Cadastro_Permissionarias_e_Geradoras_<UF>_<AAMM>.csv` | `[RJ]` Cadastro de permissionárias, distribuidoras e geradoras por conta contrato; só identifica os clientes (opcional) |
 | `src/CAT/<UF>_FAT_Cativo_<AAAA>.<MM>.csv` | Base SAMP de documentos dos cativos do mês (e cache em parquet) |
-| `src/CAT/subconjuntos/` | Cativos separados em 7 subconjuntos, um parquet cada (seção 4.1) |
+| `src/CAT/<UF>_cativo_<ref>_documento.parquet` | Cativos dos subconjuntos 1 a 6, documento a documento, todas as colunas (seção 4.1) |
+| `src/CAT/<UF>_cativo_<ref>_demais_bt_agrupado.parquet` | Demais cativos BT (subconjunto 7), somados por tipo de arquivo, classe, modalidade, subgrupo e data (seção 4.1) |
+| `3-Py/1-Entrega/prepara_base_cativo.py` | Separa a base dos cativos do mês nos 2 parquets acima |
+| `3-Py/1-Entrega/pxq_cativo.py` | P × Q dos cativos; saídas em parquet no layout dos livres (`1-Entrega/parquet/<UF>_<ref>/`) e exceções em Excel |
 | `3-Py/2-Checks/pxq_cativo_documento.py` | P × Q dos cativos documento a documento e simulação da extração agrupada (referência de desenvolvimento, não entregável) |
 | `3-Py/2-Checks/classifica_gd.py` | Classificação suspeita da GD (GD I, II e III) pela receita, para a área de faturamento |
 | `3-Py/2-Checks/gera_perguntas_cativo.py` | Gera `2-Checks/lista_excecoes/perguntas_cativo_<UF>_<ref>.xlsx`: os documentos de cada pergunta sobre o não explicado dos cativos, uma aba por pergunta |
@@ -98,7 +102,8 @@ p_x_q/
 **Rotina mensal:**
 
 1. Gravar a base SAMP LV do mês em `src/LV`, o Informe de Gestão em `2-Checks/Informe_Gestao` e, no RJ, a aba do
-   mês no SD (`src/SD`) e o arquivo da TE das permissionárias (`src/TE_PERMISSIONARIAS`), com o nome padrão.
+   mês no SD (`src/SD`), o arquivo da TE das permissionárias (`src/TE_PERMISSIONARIAS`) e, quando vier, o
+   cadastro de clientes (`src/cadastro`), com o nome padrão.
 2. No notebook, ajustar `DISTRIBUIDORA` e `REFERENCIA` (Passo 0).
 3. Rodar o notebook inteiro e verificar que o Passo 10 termina com "TODAS AS CONFERENCIAS OK".
 4. Enviar a lista de exceções do mês ao faturamento.
@@ -154,7 +159,7 @@ O notebook `Abertura_PxQ.ipynb` segue os passos de SP, com três passos novos (4
 | 2 | Desdobra cada documento em linhas por grandeza; separa tarifável (energia e demanda) de não tarifável (ultrapassagem, bandeira, ICMS, PIS, COFINS, Outros) |
 | 3 | Monta a chave tarifária a partir da categoria tarifária e da coluna; classe pela subclasse |
 | 4 | Tarifa do mês, da tabela comum de tarifas |
-| 4b | Acessantes com tarifa própria (geradoras A2, distribuidoras) identificados pela tarifa aplicada |
+| 4b | Acessantes com tarifa própria: geradoras A2 pela tarifa aplicada; distribuidoras pelo cadastro de clientes (`[RJ]`) ou, sem ele, pela tarifa |
 | 4c | Classificação dos livres: APE e fonte incentivada (com o percentual) |
 | 5 a 7 | Quantidade, parcelas que incidem (no livre, só TUSD; na TE das permissionárias, só TE) e bloco 1 |
 | 7b | Associação direta da tarifa e conferência do desconto contra o `SUBSCARFI`: grava a lista de exceções |
@@ -167,7 +172,8 @@ O notebook `Abertura_PxQ.ipynb` segue os passos de SP, com três passos novos (4
 
 Os cativos (base SAMP de documentos) têm scripts próprios, separados do notebook dos livres (decisão de
 29/11/2026). A base é dividida em subconjuntos, cada um tratado com uma meta própria; cada documento cai no
-primeiro em que se encaixa (`3-Py/1-Entrega/separa_subconjuntos_cativo.py`):
+primeiro em que se encaixa (`3-Py/1-Entrega/prepara_base_cativo.py`; subconjuntos 1 a 6 documento a documento,
+7 agrupado):
 
 | # | Subconjunto | Critério |
 |---|---|---|

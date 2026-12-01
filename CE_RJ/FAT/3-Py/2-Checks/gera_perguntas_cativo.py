@@ -4,7 +4,8 @@
 # Lists, one sheet per question, the documents behind each part of the unexplained revenue of the captive
 # P x Q, for the billing team to answer. Source: the document-level reference of
 # `3-Py/2-Checks/pxq_cativo_documento.py` (`base_documento_<UF>_<ref>.parquet`) plus the SCEE fields of the
-# GD subset (`src/CAT/subconjuntos/<UF>_cativo_<ref>_1_gd.parquet`).
+# GD documents of the document-level base (`src/CAT/<UF>_cativo_<ref>_documento.parquet`, subset "1_gd",
+# built by `3-Py/1-Entrega/prepara_base_cativo.py`).
 
 # %%
 import os
@@ -19,7 +20,7 @@ ROOT = Path(os.environ.get("PXQ_ROOT", r"C:\python_projects\claude\p_x_q"))
 UF, REF = "RJ", "2026-10"
 FAT = ROOT / "CE_RJ" / "FAT"
 ARQ_BASE = FAT / "2-Checks" / "pxq_cativo_documento" / f"base_documento_{UF}_{REF}.parquet"
-ARQ_GD = FAT / "src" / "CAT" / "subconjuntos" / f"{UF}_cativo_{REF}_1_gd.parquet"
+ARQ_DOC = FAT / "src" / "CAT" / f"{UF}_cativo_{REF}_documento.parquet"
 SAIDA = FAT / "2-Checks" / "lista_excecoes" / f"perguntas_cativo_{UF}_{REF}.xlsx"
 MR = 1e6
 
@@ -34,7 +35,8 @@ b["TARIFA_IMPLICITA"] = np.where(b["ENERGIA_MWH"] != 0, b["RECEITA_TARIFAVEL"] /
 SCEE = ["energia_scee_p", "energia_scee_fp", "energia_scee_int", "energia_scee_res", "energia_scee_nsa"]
 INJ = ["enelativainjponta", "enelativainjforaponta", "enelativainjintermediario", "enelativainjreservado",
        "enelativainjnaoseaplica"]
-gd = pd.read_parquet(ARQ_GD, columns=["opbel"] + SCEE + INJ + ["creditosutilizados"])
+gd = pd.read_parquet(ARQ_DOC, columns=["opbel"] + SCEE + INJ + ["creditosutilizados"],
+                     filters=[("subconjunto", "==", "1_gd")])
 gd["opbel"] = pd.to_numeric(gd["opbel"]).astype("int64")
 for c in SCEE + INJ + ["creditosutilizados"]:
     gd[c] = pd.to_numeric(gd[c], errors="coerce").fillna(0.0)

@@ -68,7 +68,7 @@ FAIXAS_CONSUMO_KWH = [-np.inf, 30, 80, 100, 120, 220, np.inf]
 ROTULOS_FAIXA = ["000-030", "031-080", "081-100", "101-120", "121-220", "221+"]
 # low income one row per document instead of grouped by band (scenario switch, development only)
 BAIXA_RENDA_INDIVIDUAL = os.environ.get("PXQ_BR_INDIVIDUAL", "0") == "1"
-# subsets of the base (decision of 29/11/2026, same rules as 1-Entrega/separa_subconjuntos_cativo.py)
+# subsets of the base (decision of 29/11/2026, same rules as 1-Entrega/prepara_base_cativo.py)
 SUBGRUPOS_AT_SAMP = {"20", "21", "22", "23", "24", "25", "26", "27", "28", "29", "52", "53", "54", "55",
                      "56", "58", "66"}
 SUBGRUPOS_BAIXA_RENDA = {str(i) for i in range(2, 20)} | {"41", "45", "46", "47", "48", "51", "57", "60"} \
@@ -432,7 +432,7 @@ def outros(docs):
 
 
 def subconjunto(docs):
-    """Subset of each document: first rule that fits (same order as separa_subconjuntos_cativo.py)."""
+    """Subset of each document: first rule that fits (same order as prepara_base_cativo.py)."""
     grandezas = list(ENERGIA) + list(ENERGIA.values()) + list(DEMANDA) + list(DEMANDA.values())
     sem_grandeza = (docs[grandezas] == 0).all(axis=1)
     sg, tp = docs["subgrupo_tarifa"].astype(str), docs["tipo_arquivo"].astype(str)

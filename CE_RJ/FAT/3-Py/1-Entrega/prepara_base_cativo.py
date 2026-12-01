@@ -1,0 +1,145 @@
+# %% [markdown]
+# # Base dos cativos (SAMP de documentos): preparacao para o P x Q
+#
+# Le a base original do mes (`zisu_t_samp_m_dt`, csv ou zip) em blocos e grava duas bases em parquet
+# (decisao de 01/12/2026), usadas pelo `pxq_cativo.py`:
+#
+# | Base | Conteudo | Arquivo |
+# |---|---|---|
+# | Documento a documento | Subconjuntos 1 a 6 (GD, refaturamento, AT, baixa renda, consumo proprio, sem grandeza tarifavel), uma linha por documento, todas as colunas originais | `src/CAT/<UF>_cativo_<ref>_documento.parquet` |
+# | Demais BT agrupado | Subconjunto 7, somado por tipo de arquivo, classe, modalidade, subgrupo e data do documento | `src/CAT/<UF>_cativo_<ref>_demais_bt_agrupado.parquet` |
+#
+# Cada documento cai no primeiro subconjunto em que se encaixa:
+#
+# | # | Subconjunto | Criterio |
+# |---|---|---|
+# | 1 | GD (BT e AT) | tipo_arquivo 03, 04, 08 a 13 |
+# | 2 | Refaturamento (nao GD) | tipo_arquivo 02 |
+# | 3 | Cativos AT (sem GD) | subgrupo_tarifa do grupo A |
+# | 4 | Baixa renda | subgrupo_tarifa 2 a 19, 41, 45 a 48, 51, 57, 60 e 62 a 70 |
+# | 5 | Consumo proprio | classe_consumo 8 |
+# | 6 | Sem grandeza tarifavel | sem energia, demanda nem receita de energia ou demanda |
+# | 7 | Demais cativos BT | o restante (agrupado) |
+#
+# Tipos de arquivo 05, 06 e 07 ficam fora (livres, ja na base SAMP LV, e outros). No agrupado, as tarifas
+# aplicadas (`tarifa_*`) nao sao somadas (sao receita / quantidade) e `quantidade` vira a soma de consumidores.
+# Converter em notebook, se necessario: `jupytext --to ipynb prepara_base_cativo.py`.
+
+# %% Parametros
+import os
+import time
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+import pyarrow as pa
+import pyarrow.parquet as pq
+
+ROOT = Path(os.environ.get("PXQ_ROOT", r"C:\python_projects\claude\p_x_q"))
+UF = os.environ.get("PXQ_UF", "CE")               # CE or RJ
+REF = os.environ.get("PXQ_REF", "2026-10")        # accounting month (AAAA-MM)
+
+FAT = ROOT / "CE_RJ" / "FAT"
+DIR_CAT = FAT / "src" / "CAT"
+# original base: "<UF>_FAT_Cativo_<AAAA>.<MM>.csv"; without it, the zip delivered by IT
+# ("bt_br<uf>_zisu_t_samp_m_dt_*.zip", one csv inside), the most recent one
+ARQ_BASE_CSV = DIR_CAT / f"{UF}_FAT_Cativo_{REF[:4]}.{REF[5:]}.csv"
+PADRAO_ZIP = f"bt_br{UF.lower()}_zisu_t_samp_m_dt_*.zip"
+ARQ_DOC = DIR_CAT / f"{UF}_cativo_{REF}_documento.parquet"
+ARQ_AGR = DIR_CAT / f"{UF}_cativo_{REF}_demais_bt_agrupado.parquet"
+ARQ_RESUMO = DIR_CAT / f"{UF}_cativo_{REF}_preparacao_resumo.csv"
+CHUNK = 300_000                                   # csv rows per block (memory)
+
+TIPOS_EXCLUIDOS = {"05", "06", "07"}
+TIPOS_GD = {"03", "04", "08", "09", "10", "11", "12", "13"}
+TIPOS_REFAT_NAO_GD = {"02"}
+SUBGRUPOS_AT = {"20", "21", "22", "23", "24", "25", "26", "27", "28", "29", "52", "53", "54", "55", "56", "58", "66"}
+SUBGRUPOS_BAIXA_RENDA = {str(i) for i in range(2, 20)} | {"41", "45", "46", "47", "48", "51", "57", "60"} \
+    | {str(i) for i in range(62, 71)}
+CLASSE_CONSUMO_PROPRIO = {"8"}
+TEXTO = ["mandt", "data", "opbel", "tipo_arquivo", "classe_consumo", "modal_tarifaria", "subgrupo_tarifa",
+         "data_yyyymm"]
+GRANDEZAS = ["cons_ponta_tusd", "cons_fponta_tusd", "cons_reservado_tusd", "cons_intermed_tusd", "cons_nsa_tusd",
+             "receita_ponta", "receita_fponta", "receita_reservado", "receita_intermed", "receita_nsa",
+             "dem_ponta", "dem_fponta", "dem_nsa", "receita_dem_ponta", "receita_dem_fponta", "receita_dem_nsa"]
+SUBCONJUNTOS = {1: "1_gd", 2: "2_refaturamento", 3: "3_at", 4: "4_baixa_renda", 5: "5_consumo_proprio",
+                6: "6_sem_grandeza_tarifavel", 7: "7_demais_bt"}
+# grouping keys of the "demais BT" base; the document date keeps the tariff period of readjustment months
+CHAVES_AGRUPADO = ["data_yyyymm", "tipo_arquivo", "classe_consumo", "modal_tarifaria", "subgrupo_tarifa", "data"]
+
+
+def arquivo_base():
+    """Original base of the month: the csv, or the most recent IT zip."""
+    if ARQ_BASE_CSV.exists():
+        return ARQ_BASE_CSV
+    zips = sorted(DIR_CAT.glob(PADRAO_ZIP), key=lambda a: a.stat().st_mtime)
+    if not zips:
+        raise FileNotFoundError(f"base dos cativos nao encontrada: {ARQ_BASE_CSV.name} nem {PADRAO_ZIP} em {DIR_CAT}")
+    return zips[-1]
+
+
+def subconjunto(ch):
+    """Subset number of each document: first rule that fits."""
+    sem_grandeza = (ch[GRANDEZAS] == 0).all(axis=1)
+    return np.select(
+        [ch["tipo_arquivo"].isin(TIPOS_GD), ch["tipo_arquivo"].isin(TIPOS_REFAT_NAO_GD),
+         ch["subgrupo_tarifa"].isin(SUBGRUPOS_AT), ch["subgrupo_tarifa"].isin(SUBGRUPOS_BAIXA_RENDA),
+         ch["classe_consumo"].isin(CLASSE_CONSUMO_PROPRIO), sem_grandeza],
+        [1, 2, 3, 4, 5, 6], default=7)
+
+
+# %% Leitura em blocos: documento a documento gravado direto; demais BT somado bloco a bloco
+t0 = time.time()
+arq = arquivo_base()
+print(f"base: {arq.name}")
+escritor_doc, partes_agr, resumo = None, [], []
+for ch in pd.read_csv(arq, sep=";", decimal=",", thousands=".", dtype={c: str for c in TEXTO}, chunksize=CHUNK):
+    # codes come with leading zeros in some extractions ("01") and without in others ("1"): file type
+    # always with two digits, the other codes without leading zeros
+    ch["tipo_arquivo"] = ch["tipo_arquivo"].str.strip().str.zfill(2)
+    for c in ["classe_consumo", "modal_tarifaria", "subgrupo_tarifa"]:
+        v = ch[c].str.strip().str.lstrip("0")
+        ch[c] = v.mask(v == "", "0")
+    meses = set(ch["data_yyyymm"].unique())
+    if meses != {REF.replace("-", "")}:
+        raise ValueError(f"base com mes contabil diferente de {REF}: {sorted(meses)}")
+    ch = ch[~ch["tipo_arquivo"].isin(TIPOS_EXCLUIDOS)].copy()
+    num = [c for c in ch.columns if c not in TEXTO]
+    ch[num] = ch[num].astype("float64")
+    ch["subconjunto"] = pd.Series(subconjunto(ch), index=ch.index).map(SUBCONJUNTOS)
+    resumo.append(ch.groupby("subconjunto").agg(documentos=("opbel", "size"), total_fat=("total_fat", "sum")))
+
+    doc = ch[ch["subconjunto"] != SUBCONJUNTOS[7]]
+    tabela = pa.Table.from_pandas(doc, preserve_index=False)
+    if escritor_doc is None:
+        escritor_doc = pq.ParquetWriter(ARQ_DOC, tabela.schema)
+    escritor_doc.write_table(tabela.cast(escritor_doc.schema))
+
+    bt = ch[ch["subconjunto"] == SUBCONJUNTOS[7]]
+    somar = [c for c in num if not c.startswith("tarifa_")]
+    partes_agr.append(bt.groupby(CHAVES_AGRUPADO).agg(**{c: (c, "sum") for c in somar},
+                                                      qtd_documentos=("opbel", "size")))
+escritor_doc.close()
+
+# blocks may split one group: sum again
+agr = pd.concat(partes_agr).groupby(level=CHAVES_AGRUPADO).sum().reset_index()
+agr["subconjunto"] = SUBCONJUNTOS[7]
+agr.to_parquet(ARQ_AGR, index=False)
+
+# %% Resumo e conferencia
+res = pd.concat(resumo).groupby(level=0).sum()
+res.index.name = "Subconjunto"
+res["base"] = np.where(res.index == SUBCONJUNTOS[7], "agrupado", "documento")
+res["total_fat (MR$)"] = res.pop("total_fat") / 1e6
+res.loc["Total"] = [res["documentos"].sum(), "", res["total_fat (MR$)"].sum()]
+print(res.round(2).to_string())
+
+doc_lido = pq.read_table(ARQ_DOC, columns=["total_fat"]).column("total_fat").to_numpy().sum()
+dif = abs(doc_lido + agr["total_fat"].sum() - res.loc["Total", "total_fat (MR$)"] * 1e6)
+print(f"\nlinhas: documento {pq.ParquetFile(ARQ_DOC).metadata.num_rows:,} | agrupado {len(agr):,} "
+      f"(de {int(agr['qtd_documentos'].sum()):,} documentos)")
+print(f"conferencia total_fat (documento + agrupado x base): diferenca R$ {dif:,.2f}")
+if dif > 0.01:
+    raise ValueError("total_fat das duas bases nao fecha com a base original")
+res.to_csv(ARQ_RESUMO, sep=";", decimal=",", encoding="utf-8-sig")
+print(f"gravado: {ARQ_DOC}\ngravado: {ARQ_AGR}\ngravado: {ARQ_RESUMO} ({time.time() - t0:.0f} s)")

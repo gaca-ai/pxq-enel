@@ -18,6 +18,7 @@ Valores monetários em milhões de reais (MR$), energia em MWh e demanda em MW.
 | SAMP de documentos (`zisu_t_samp_m_dt`) | Clientes cativos: um registro por documento emitido | Parte II |
 | SD | `[RJ]` suprimento à Elektro (`src/SD`, uma aba por mês); `[CE]` não há | Parte I, fonte opcional |
 | TE das permissionárias | `[RJ]` TE da energia comprada pelas permissionárias (`src/TE_PERMISSIONARIAS`, um arquivo por mês) | Parte I, fonte opcional |
+| Cadastro de clientes | `[RJ]` permissionárias, distribuidoras e geradoras, por conta contrato (`src/cadastro`). Só identifica os clientes: não muda chave, tarifa nem desconto | Parte I, opcional |
 
 As receitas das bases SAMP vêm sem tributos; ICMS, PIS e COFINS vêm em colunas próprias. O SD e o arquivo da
 TE das permissionárias trazem só a receita, sem tributos.
@@ -197,8 +198,17 @@ com a TE do acessante.
 - Linha sem quantidade recebe o acessante já identificado na mesma conta contrato.
 - Linha sem coincidência fica sem tarifa.
 
-É uma inferência: toda linha que passa por aqui vai para a lista de exceções (Passo 7b), menos as do SD e da
-TE das permissionárias, em que a distribuidora vem identificada na própria fonte.
+**Cadastro de clientes.** `[RJ]` O cadastro do faturamento (`src/cadastro`, arquivo
+`SAMP_Arquivos_Cadastro_Permissionarias_e_Geradoras_<UF>_<AAMM>.csv`) serve só para identificar os clientes.
+Nas distribuidoras, o acessante vem do cadastro pela conta contrato (de-para do nome do cadastro para o nome
+do PCAT), quando ele existe na tabela de tarifas do subgrupo; aí não é inferência. Nas geradoras, o cadastro
+dá o nome da usina na lista de exceções; o acessante continua pela tarifa, porque o nome da usina no PCAT é
+escrito de outro jeito. Sem o arquivo do mês, vale o mais recente da pasta (com aviso); sem nenhum, a
+identificação é toda pela tarifa.
+
+É uma inferência: toda linha identificada pela tarifa vai para a lista de exceções (Passo 7b). Ficam fora as
+do SD e da TE das permissionárias, em que a distribuidora vem identificada na própria fonte, e as das
+distribuidoras identificadas pelo cadastro.
 
 ## Passo 4c — Classificação dos livres: APE e fonte incentivada
 
@@ -258,7 +268,7 @@ desconto no fio (na TE das permissionárias, a TE da chave). Toda linha fora dis
 | Motivo | O que aconteceu | O processo segue com |
 |---|---|---|
 | `CHAVE SEM TARIFA` | A chave montada não existe no PCAT | A linha fora da conta (`SEM TARIFA`) |
-| `RECLASSIFICADA COMO DISTRIBUIÇÃO` | Subclasse `REVENDA` lida como uso da distribuição (exceto SD e TE das permissionárias) | Inferência |
+| `RECLASSIFICADA COMO DISTRIBUIÇÃO` | Subclasse `REVENDA` lida como uso da distribuição (exceto SD, TE das permissionárias e contas identificadas pelo cadastro) | Inferência |
 | `ACESSANTE INFERIDO PELA TARIFA` | Geradora A2 ou distribuidora: acessante escolhido pela tarifa aplicada | Inferência |
 | `TARIFA APLICADA FORA DA FAIXA DA CHAVE` | A receita não é explicada pela tarifa da chave | A chave da base; a diferença vai para a 2ª passada |
 | `APE: ISENÇÃO DE ENCARGOS APLICADA (USINA DE ANGRA)` | Conta APE (Passo 4c), conferida contra a faixa da chave APE | A chave da base, com o regime APE do Passo 9 |
@@ -276,7 +286,7 @@ Abas do arquivo:
 
 | Aba | Conteúdo |
 |---|---|
-| `Por_conta` | Uma linha por conta contrato: valores usados pelo processo (`Ctg.tar.`, `ZnTemp.`, `Detalhe`, `Acessante`), cada um seguido de uma coluna com o sufixo `correto` (fundo cinza claro) para o faturamento preencher; motivo, pista de chave compatível, documentos, receita e observação do faturamento. Coluna "correto" em branco = o valor usado está certo |
+| `Por_conta` | Uma linha por conta contrato: valores usados pelo processo (`Ctg.tar.`, `ZnTemp.`, `Detalhe`, `Acessante`), o nome do cliente no cadastro, cada um seguido de uma coluna com o sufixo `correto` (fundo cinza claro) para o faturamento preencher; motivo, pista de chave compatível, documentos, receita e observação do faturamento. Coluna "correto" em branco = o valor usado está certo |
 | `Detalhe_linhas` | Linha a linha: grandeza, quantidade, receita, tarifa aplicada, chave usada e faixa aceita |
 | `Divergencia_desconto` | Contas com divergência de desconto: todos os documentos da conta (para ler o refaturamento com o estorno e a conta nova), com tipo de fatura, valor total, desconto pela tarifa, desconto informado e diferença. As três primeiras linhas descrevem a tolerância usada |
 
