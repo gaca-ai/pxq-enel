@@ -61,6 +61,8 @@ FAT = ROOT / "CE_RJ" / "FAT"
 ARQ_DOC = FAT / "src" / "CAT" / f"{UF}_cativo_{REF}_documento.parquet"
 ARQ_AGR = FAT / "src" / "CAT" / f"{UF}_cativo_{REF}_demais_bt_agrupado.parquet"
 ARQ_TARIFA_LONG = ROOT / "common" / "tbl" / "tarifas" / "tarifa_long.csv"
+# PxQ item -> Mercado Receita columns (copied from SP, SP/BW/3-Py/2-Checks/gera_de_para_regulacao_MR.py)
+ARQ_DE_PARA_MR = FAT / "tbl" / "de_para_pxq_mr.csv"
 DIR_SAIDA = FAT / "1-Entrega" / "parquet" / f"{UF}_{REF}"
 ARQ_EXCECOES = FAT / "2-Checks" / "lista_excecoes" / f"excecoes_cativo_{UF}_{REF}.xlsx"
 SOURCE = "SAMP CAT"
@@ -932,51 +934,15 @@ aba_nao_tarifaveis.insert(0, "Source", SOURCE)
 #
 # Dimensoes do Mercado Receita (TipoMercado, Modalidade, Subgrupo, Classe, Subclasse, Detalhe, Agente, Posto,
 # OPCAO, AnoMes) mais a inferencia; quantidades D (kW), TUSD_E e TE_E (MWh, energia valorizada); bloco 2 nas
-# colunas do MR pelo de-para de SP (`SP/BW/3-Py/2-Checks/gera_de_para_regulacao_MR.py`): BE na coluna economica,
+# colunas do MR pelo de-para `tbl/de_para_pxq_mr.csv` (o mesmo de SP, comum a livres e cativos): BE na coluna economica,
 # CVA na `CVA_*`, FIN na `FinCT_*`. Itens na mesma coluna sao somados (ex.: TUSD_PeD + TE_PeD -> PeD); item
 # sem coluna no MR fica com o nome do P x Q ("<camada> <item>"). Valores em R$.
 
 # %%
-# PxQ item -> (MR economic column, MR CVA column, MR FinCT column); None = no column in the MR
-DE_PARA_MR = {
-    "TUSD_RB": ("TUST_RB", "CVA_TUST_RB", "finCT_TUST_RB"),
-    "TUSD_FR": ("TUST_FR", "CVA_TUST_FR", "finCT_TUST_FR"),
-    "TUSD_CCT": ("Conexao_T", None, "FinCT_Conexao_T"),
-    "TUSD_CCD": ("Conexao_D", None, "FinCT_Conexao_D"),
-    "TUSD_CUSD": ("CUSD", None, "FinCT_CUSD"),
-    "TUSDG_T": ("TUSDG_T", "CVA_TUSDG_T", "FINCT_TUSDG_T"),
-    "TE_TRANSPORTE_ITAIPU": ("ITAIPU", "CVA_TranItaipu", "FinCT_Itaipu"),
-    "TE_TUST_ITAIPU": ("TUST_ITAIPU", "CVA_TUST_ITAIPU", "FINCT_TUST_ITAIPU"),
-    "TE_TUST_CI": ("TUST_CI", "CVA_TUST_CI", "FINCT_TUST_CI"),
-    "TUSD_FioB": ("DISTRIBUICAO", None, "FinCT_ParcelaB"),
-    "TUSD_CDE_COVID": ("covidTusdEco", "CVA_CovidTusd", "FinCT_CDECOVIDTUSD"),
-    "TUSD_TFSEE": ("TFSEE", None, "finCT_TFSEE"),
-    "TUSD_PeD": ("PeD", None, "FinCT_Ped"),
-    "TE_PeD": ("PeD", None, "FinCT_Ped"),
-    "TUSD_ONS": ("ONS", None, "FinCT_ONS"),
-    "TUSD_CCC": ("CCC", "CVA_CCC", "FinCT_CCC"),
-    "TUSD_CDE": ("CDE", "CVA_CDE", "FinCT_CDE"),
-    "TUSD_PROINFA": ("PROINFA", "CVA_PROINFA", "finCT_PROINFA"),
-    "Liminar1": (None, "CVA_liminar", "FINCT_Liminar"),
-    "TUSDG_ONS": ("TUSDG_ONS", "CVA_TUSDG_ONS", "FINCT_TUSDG_ONS"),
-    "TE_CDE_COVID": ("covidTeEco", "CVA_CovidTe_ou_CVA_CDE_E", "FinCT_CDECOVIDTE_ou_FinCT_CDE_E"),
-    "TE_CDE_ELET": ("CDE_Elet_Eco", "CVA_CDE_Elet", "FinCT_CDE_Elet"),
-    "TE_CDE_GD": ("CDE_GD_Eco", "CVA_CDE_GD", "FinCT_CDE_GD"),
-    "TE_ESSERR": ("ESSERR", "CVA_ESSERR", "FinCT_ESSERR"),
-    "TE_CFURH": ("CFURH", "CVA_CFURH", "FinCT_CFURH"),
-    "TUSD_PT": ("perdastec", "CVA_perdastec", "FinCT_perdastec"),
-    "TUSD_Per_RB_D": ("perdasrb_d", "CVA_perdasrb_d", "FINCT_perdasrb_d"),
-    "TUSD_PNT": ("perdasnt", "CVA_perdasnt", "FinCT_perdasnt"),
-    "TE_Per_RB": ("perdasrb_c", "CVA_perdasrb_c", "FINCT_perdasrb_c"),
-    "TE_ENERGIA": ("EnergiaRevenda", "CVA_EnergiaRevenda", "FinCT_EnergiaRevenda"),
-    "TE_ANGRA": ("ANGRA_Eco", "CVA_ANGRA", "FinCT_ANGRA"),
-    "TUSD_RI": ("RI", None, "FINCT_RI"),
-    "TUSD Outros": ("OUTROS", None, None),
-    "TUSD Subsidio": (None, None, "FinCT_Subsidio"),
-    "TE Subsidio": (None, None, "FinCT_Subsidio"),
-    "TUSD BENEFICIO_L14299": ("Subs_BENEFICIO_L14299_TUSD", None, None),
-    "TE BENEFICIO_L14299": ("Subs_BENEFICIO_L14299_TE", None, None),
-}
+# PxQ item -> (MR economic column, MR CVA column, MR FinCT column), shared with the livres (empty = no column)
+_dp = pd.read_csv(ARQ_DE_PARA_MR, sep=";", encoding="utf-8-sig", dtype=str, keep_default_na=False)
+DE_PARA_MR = {r.ITEM_PXQ: (r.COLUNA_MR_BE or None, r.COLUNA_MR_CVA or None, r.COLUNA_MR_FIN or None)
+              for r in _dp.itertuples()}
 sem_de_para_mr = [i for i in ITENS if i not in DE_PARA_MR]
 if sem_de_para_mr:
     raise ValueError(f"item(ns) sem de-para para o Mercado Receita: {sem_de_para_mr}")
@@ -1078,15 +1044,31 @@ out["MOTIVO"] = np.where(gera_2a, np.select(
      "RECEITA SEM QUANTIDADE", "TOTAL_FAT ZERO COM RECEITA"],
     default="TARIFA APLICADA FORA DA FAIXA DA CHAVE"), "")
 exc = out[out["MOTIVO"] != ""].copy()
-exc["opbel"] = exc["opbel"].where(exc["ORIGEM"].astype(str) == "DOCUMENTO")       # groups have no document
-exc["TARIFA_IMPLICITA_R$/MWh"] = np.where(exc["ENERGIA_MWH"] != 0, exc["RECEITA_TARIFAVEL"] / exc["ENERGIA_MWH"],
-                                          np.nan)
-res_exc = exc.groupby("MOTIVO", observed=True).agg(
-    Linhas=("MOTIVO", "size"), Documentos=("N_DOCS", "sum"),
-    Receita_tarifavel_MR=("RECEITA_TARIFAVEL", "sum"),
-    Receita_abs_MR=("RECEITA_TARIFAVEL", lambda s: s.abs().sum()),
-    Diferenca_liq_MR=("DIFERENCA", "sum"),
-    Diferenca_abs_MR=("DIFERENCA", lambda s: s.abs().sum()))
+_sg = exc["subgrupo_tarifa"].astype(str)
+_detalhe = ("vigencia " + exc["VIGENCIA"].astype(str) + " (" + exc["VIG_MOTIVO"].astype(str).str.lower() + ")"
+            + np.where(exc["CLASSE_GD"].astype(str) != "", "; " + exc["CLASSE_GD"].astype(str), "")
+            + np.where(exc["REGIME_TS"].astype(str) != "", "; Tarifa Social: " + exc["REGIME_TS"].astype(str).str.lower(), ""))
+# same columns as the exception list of the livres (Abertura_PxQ.ipynb, Passo 7b)
+excecoes = pd.DataFrame({
+    "Source": SOURCE, "Distribuidora": UF, "Motivo": exc["MOTIVO"],
+    "Documento": exc["opbel"].where(exc["ORIGEM"].astype(str) == "DOCUMENTO"),     # groups have no document
+    "Conta contrato": "", "Nome (cadastro)": "", "Origem": exc["ORIGEM"].astype(str), "Qtd. documentos": exc["N_DOCS"],
+    "Data": exc["data"], "Tipo de arquivo": exc["tipo_arquivo"].astype(str),
+    "Tipo de faturamento": np.where(exc["tipo_arquivo"].isin(TIPOS_REFAT), "REFAT", "FAT"),
+    "Categoria tarifa": _sg.map(lambda c: SUBGRUPOS.get(c, ("SEM",))[0]) + "_SAMP" + _sg,
+    "Classe/Sub-classe": exc["classe_consumo"].astype(str), "Subconjunto": exc["subconjunto"].astype(str),
+    "Energia (MWh)": exc["ENERGIA_MWH"], "Demanda (MW)": exc["DEMANDA_MW"],
+    "Receita tarifável (R$)": exc["RECEITA_TARIFAVEL"], "Valor pela tarifa (R$)": exc["PXQ"],
+    "Diferença (R$)": exc["DIFERENCA"],
+    "Tarifa implícita (R$/MWh)": np.where(exc["ENERGIA_MWH"] != 0, exc["RECEITA_TARIFAVEL"] / exc["ENERGIA_MWH"], np.nan),
+    "Total faturado (R$)": exc["total_fat"], "Detalhe": _detalhe}).reset_index(drop=True)
+excecoes = excecoes.sort_values("Diferença (R$)", key=abs, ascending=False)
+res_exc = excecoes.groupby("Motivo").agg(**{
+    "Linhas": ("Motivo", "size"), "Documentos": ("Qtd. documentos", "sum"),
+    "Receita tarifável (MR$)": ("Receita tarifável (R$)", "sum"),
+    "Receita em módulo (MR$)": ("Receita tarifável (R$)", lambda s: s.abs().sum()),
+    "Diferença líquida (MR$)": ("Diferença (R$)", "sum"),
+    "Diferença em módulo (MR$)": ("Diferença (R$)", lambda s: s.abs().sum())})
 res_exc.loc["Total"] = res_exc.sum()
 res_exc[res_exc.columns[2:]] /= MR
 print(res_exc.round(3).to_string())
@@ -1107,10 +1089,11 @@ for nome, df in TABELAS.items():
 controle = pd.DataFrame([{
     "PROCESSO": "CATIVO", "SOURCE": SOURCE, "DISTRIBUIDORA": UF, "REFERENCIA": REF,
     "EXECUTADO_EM": dt.datetime.now().isoformat(timespec="seconds"),
-    "BASE_DOCUMENTO": ARQ_DOC.name, "BASE_AGRUPADA": ARQ_AGR.name,
+    "BASES": f"{ARQ_DOC.name} | {ARQ_AGR.name}",
     "DOCUMENTOS": int(out["N_DOCS"].sum()),
     "TOTAL_FAT_BRL": TOTAL_FAT_BASE, "RECEITA_TARIFAVEL_BRL": tarifavel, "RECEITA_NAO_TARIFAVEL_BRL": nao_tarifavel,
     "BLOCO1_TA_BRL": ident["CALCULADO_TA"].sum(), "AJUSTE_TARIFA_SOCIAL_BRL": ident["AJUSTE_TARIFA_SOCIAL_BRL"].sum(),
+    "AJUSTE_APE_BRL": 0.0, "AJUSTE_1A_PASSADA_BRL": 0.0,
     "AJUSTE_2A_PASSADA_BRL": ident["AJUSTE_2A_PASSADA_BRL"].sum(),
     "RESIDUO_NAO_AJUSTAVEL_BRL": ident["RESIDUO_NAO_AJUSTAVEL"].sum(),
     "BLOCO2_TA_BRL": B2["TA"].to_numpy().sum(),
@@ -1123,8 +1106,8 @@ controle.to_parquet(DIR_SAIDA / "cativo_controle.parquet", index=False)
 ARQ_EXCECOES.parent.mkdir(parents=True, exist_ok=True)
 with pd.ExcelWriter(ARQ_EXCECOES) as xw:
     res_exc.to_excel(xw, sheet_name="Resumo")
-    exc.head(1_000_000).to_excel(xw, sheet_name="Documentos", index=False)
+    excecoes.head(1_000_000).to_excel(xw, sheet_name="Documentos", index=False)
 print(f"\ngravado: {DIR_SAIDA} ({', '.join(f'cativo_{n}' for n in list(TABELAS) + ['controle'])})")
 print(f"gravado: {ARQ_EXCECOES}")
-if len(exc) > 1_000_000:
-    print(f"ATENCAO: {len(exc):,} linhas de excecao; a aba Documentos traz so as primeiras 1.000.000")
+if len(excecoes) > 1_000_000:
+    print(f"ATENCAO: {len(excecoes):,} linhas de excecao; a aba Documentos traz so as primeiras 1.000.000")
