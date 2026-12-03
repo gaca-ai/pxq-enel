@@ -35,17 +35,20 @@ TE das permissionárias trazem só a receita, sem tributos.
 | `APLICAR_2A_PASSADA` | Como em SP: `True` fecha o bloco 2 na receita |
 | `TOL_DESCONTO_PCT` | Conferência do desconto (Passo 7b): diferença mínima, em proporção do desconto calculado (0,5%) |
 | `TOL_DESCONTO_MIN_AT_BRL`, `TOL_DESCONTO_MIN_BT_BRL` | Diferença mínima em R$ por documento, no grupo A (R$ 10) e na baixa tensão (Parte II) |
-| `DIR_SD`, `ABA_SD` | Pasta do SD e aba do mês (`<mmm><aa>`, ex.: `out26`), montada a partir de `REFERENCIA` |
+| `DIR_SD`, `ABA_SD` | Pasta do SD e aba do mês (`<mmm><aa>`, ex.: `out26`), montada a partir de `REFERENCIA`; só os arquivos `SD <UF> *.xlsx` da distribuidora |
 | `DEFASAGEM_SD_MESES` | O SD fatura em M o consumo de M−1: tarifa do mês de consumo (1) |
 | `DIR_TE_PERM`, `PADRAO_TE_PERM` | Pasta e nome do arquivo da TE das permissionárias (`<AAAAMM>_TE_<UF>_permissionarias*.xlsx`) |
 
 Os caminhos seguem o nome padrão de cada arquivo: base `src/LV/<MM>.<AAAA>_SAMP_<UF> LV.XLSX`, Informe de
-Gestão em `2-Checks/Informe_Gestao`, tarifas em `common/tbl/tarifas/tarifa_long.csv`.
+Gestão em `2-Checks/Informe_Gestao` (localizado por `3-Py/lib/informe_gestao.py`, que reconhece os nomes do CE e do
+RJ), tarifas em `common/tbl/tarifas/tarifa_long.csv`.
 
 ## Passo 1 — Ler a base e conferir o recebimento
 
 - Só entram as linhas com número de documento (`Nº doc.`); linhas de totalização ou de conferência
-  escritas na planilha ficam de fora.
+  escritas na planilha ficam de fora (`[CE]` out/2026: 8 linhas de notas e totais no fim do arquivo).
+- `Nº doc.`, `Código Arquivo` e `Cta.contrato` podem vir como texto (`[RJ]`, `05`) ou como número (`[CE]`, `5`):
+  são lidos como texto, e o `Código Arquivo` recebe o zero à esquerda.
 - Cada linha guarda o número da linha no Excel, para rastrear qualquer valor até a origem.
 - O tipo de faturamento vem do `Código Arquivo`: 05 = faturamento (FAT), 06 = refaturamento (REFAT).
   Código fora desse de-para interrompe o processamento.
@@ -59,12 +62,27 @@ Gestão em `2-Checks/Informe_Gestao`, tarifas em `common/tbl/tarifas/tarifa_long
   mensalmente. Por isso, essa energia não é somada de novo (Passo 5). Sem o arquivo, a receita da TE fica fora
   do P × Q, com aviso.
 - **SD.** Cada aba do mês vira um documento (`Source` = SD), uma linha por item da fatura: TUSD ponta e fora
-  ponta (kWh), demanda ponta e fora ponta (kW) e reativo excedente (kvarh, só no total). Tipo de item fora do
+  ponta (kWh), demanda ponta e fora ponta (kW) e energia reativa excedente (só a receita, em
+  `RECEITA_REATIVO`). Tipo de item fora do
   de-para interrompe o processamento. Sem a aba do mês, a Parte I segue só com a base SAMP LV, com aviso.
 
-**Conferência.** A energia faturada (SAMP LV + SD, ponta + fora ponta) é comparada com a linha "Consumo
-Faturado (Livres)" do Informe de Gestão do mês (aba `2.1_Consumo Faturado`, coluna Total). A energia da TE
-das permissionárias fica fora. `[RJ]` out/2026: 361.719 × 361.861 MWh (142 MWh a identificar).
+**Conferência com o Informe de Gestão.** A meta é fechar o total de energia e o de receita. A abertura por
+classe é informada, mas não é meta: a origem da base do Informe não é conhecida, e a energia e a receita podem
+ser fechadas em separado. Tolerância de 1%.
+
+- Energia: SAMP LV + SD, ponta + fora ponta, contra "Consumo Faturado (Livres)" (aba `2.1_Consumo Faturado`,
+  coluna Total). A energia da TE das permissionárias fica fora.
+- Receita com tributos: soma das colunas da base SAMP LV (receita, ultrapassagem, bandeira e tributos), sem o
+  SD, contra a receita dos livres (aba 3.2). O `TOTAL_FAT` não entra (Passo 2). `[RJ]` sem o
+  ICMS DEVEC (aba 4.1), que o Informe exclui.
+
+| out/2026 | Energia (MWh) | Receita com tributos (MR$) |
+|---|---|---|
+| `[CE]` P × Q × Informe | 386.829 × 385.752 (+1.077, o Uso da Distribuição, que o Informe do CE não traz nos livres) | 91,28 × 86,74 (+4,54) |
+| `[RJ]` P × Q × Informe | 361.719 × 361.861 (−142) | 135,53 × 143,09 (−7,56) |
+
+Na receita, a diferença fica como diferença base × Informe. O Informe parece acompanhar o `TOTAL_FAT`, cuja
+composição além das colunas da base só será conhecida com as faturas (P28).
 
 ## Passo 2 — Separar o que é fornecimento (tarifável × não tarifável)
 
@@ -83,9 +101,13 @@ Têm tarifa por item só a energia e a demanda. Ficam como **não tarifáveis**,
 
 - ultrapassagem de demanda (`RECEITA_ULT_DEM_*`): penalidade, não item tarifário;
 - bandeira, ICMS, PIS e COFINS;
-- **Outros** = `TOTAL_FAT` − todas as colunas acima, documento a documento.
+- energia reativa excedente (`RECEITA_REATIVO`): só quando vem explícita, nos itens do SD. A base SAMP LV não
+  traz energia reativa: nela, o UD/ER é só a ultrapassagem de demanda.
 
-A soma das linhas reproduz o `TOTAL_FAT` da base, centavo a centavo.
+A receita da base é a soma dessas colunas, nos livres e nos cativos (02/12/2026). O `TOTAL_FAT` não entra:
+o que ele traz além das colunas só será conhecido com as faturas (P28). A diferença é apenas informada, e no
+quadro do mês aparece como diferença base × Informe. A soma das linhas reproduz a receita da base, centavo a
+centavo.
 
 ## Passo 3 — Montar a chave tarifária
 
@@ -95,14 +117,14 @@ separador.
 | Atributo | Regra |
 |---|---|
 | Subgrupo | Parte da `Ctg.tar.` antes do `_` (`A3A` → A3a) |
-| Modalidade | Sufixo da `Ctg.tar.`: `LVAZ` → Azul, `LVVD` → Verde, `GER` → Geração |
+| Modalidade | Sufixo da `Ctg.tar.`: `LVAZ` → Azul, `LVVD` → Verde, `GER` → Geração. `AZ` e `VD` (sem `LV`, categorias de cativo) → Azul e Verde: aparecem no uso da distribuição (`[CE]` out/2026: `A4_AZ`, 2 documentos `REVENDA`); fora da `REVENDA`, o notebook avisa |
 | Classe, subclasse, detalhe | Não se aplica (o grupo A não diferencia) |
 | Acessante | Não se aplica; geradoras A2 e distribuidoras recebem o acessante no Passo 4b |
 | Posto | `E` (energia) ou `D` (demanda) + `P`, `FP`, `INT` ou vazio; geradoras têm demanda única (`D`) |
 | Unidade | MWh (energia) ou kW (demanda) |
 
 **Subclasse `REVENDA` = uso da distribuição.** São outras distribuidoras conectadas à rede. A categoria é
-`A*_LVAZ`, mas a receita é a tarifa "Distribuição" do PCAT. Essas linhas recebem a modalidade
+`A*_LVAZ` (`[CE]` também `A4_AZ`), mas a receita é a tarifa "Distribuição" do PCAT. Essas linhas recebem a modalidade
 Distribuição, a energia sem posto (o PCAT publica uma tarifa única de energia para a Distribuição) e a
 classe "Uso da Distribuição" (classe 09 do Informe de Gestão). A TE das permissionárias usa a mesma chave,
 valorizada só pela TE (Passo 6).
@@ -231,7 +253,7 @@ Livre Fonte Incentivada` ou `Cliente Livre APE Fonte Incentivada`) e para a aba 
 saída (Nº doc., Cta.contrato, classificação e percentual de desconto). A valorização continua pela chave da
 base, e a isenção dos encargos entra no regime APE do Passo 9. `[RJ]` As contas APE são da usina de Angra,
 que a ANEEL manda faturar como autoprodutor, com os subsídios, mesmo com a chave do livre (confirmado pelo
-faturamento em 30/11/2026). Elas seguem na lista de exceções, com motivo próprio.
+faturamento em 30/11/2026). `[CE]` out/2026: nenhuma conta APE.
 
 ## Passo 5 — A quantidade
 
@@ -258,41 +280,30 @@ Para cada linha, cada um dos 37 itens e cada uma das 4 camadas: quantidade × ta
 parcela do item não incide. Linha cuja chave não existe na tabela de tarifas não é valorizada: vai para o
 fim da saída como `SEM TARIFA`.
 
-## Passo 7b — Associação direta da tarifa e lista de exceções
+## Passo 7b — Associação direta da tarifa, inferências e lista de exceções
 
 Uma linha tem **associação direta** quando a chave sai só da base (categoria tarifária + coluna) e a tarifa
 aplicada é compatível com a tarifa dessa chave: receita ÷ quantidade entre a TUSD cheia e a TUSD com 100% de
-desconto no fio (na TE das permissionárias, a TE da chave). Toda linha fora disso vai para a lista de exceções do mês,
-`2-Checks/lista_excecoes/lista_excecoes_<UF>_<ref>.xlsx`:
+desconto no fio (na TE das permissionárias, a TE da chave).
 
-| Motivo | O que aconteceu | O processo segue com |
-|---|---|---|
-| `CHAVE SEM TARIFA` | A chave montada não existe no PCAT | A linha fora da conta (`SEM TARIFA`) |
-| `RECLASSIFICADA COMO DISTRIBUIÇÃO` | Subclasse `REVENDA` lida como uso da distribuição (exceto SD, TE das permissionárias e contas identificadas pelo cadastro) | Inferência |
-| `ACESSANTE INFERIDO PELA TARIFA` | Geradora A2 ou distribuidora: acessante escolhido pela tarifa aplicada | Inferência |
-| `TARIFA APLICADA FORA DA FAIXA DA CHAVE` | A receita não é explicada pela tarifa da chave | A chave da base; a diferença vai para a 2ª passada |
-| `APE: ISENÇÃO DE ENCARGOS APLICADA (USINA DE ANGRA)` | Conta APE (Passo 4c), conferida contra a faixa da chave APE | A chave da base, com o regime APE do Passo 9 |
-| `RECEITA SEM QUANTIDADE` | Não há como conferir a tarifa | Resíduo não ajustável |
-| `DESCONTO FORA DE 0%, 50% OU 100%` | Desconto de fonte incentivada atípico na demanda (Passo 4c) | A chave da base |
-| `DESCONTO DIFERENTE DO SUBSCARFI` | O desconto pela tarifa difere do informado na base, num documento da conta | A chave da base |
+O que o processo infere e explica a receita fica aberto no P × Q, na coluna `Inferência` (por exemplo: fonte
+incentivada reconhecida pela tarifa, desconto fora de 0%, 50% ou 100%, subclasse `REVENDA` lida como uso da
+distribuição, acessante identificado pela tarifa ou pelo cadastro). Cada inferência é de um de dois tipos:
+regra de faturamento (não precisa de confirmação) ou a confirmar com o faturamento. Os tipos e a lista completa,
+de livres e cativos, estão na seção [Inferências](#inferências-livres-e-cativos).
 
-**Conferência do desconto, documento a documento.** Para os livres (exceto APE): desconto pela tarifa =
-quantidade × TUSD cheia da chave − receita, somado no documento, contra o `SUBSCARFI` do documento. O
-documento é listado quando a diferença, em valor absoluto, supera os dois limites: `TOL_DESCONTO_PCT` do
-desconto calculado e `TOL_DESCONTO_MIN_AT_BRL`. Documento sem desconto pela tarifa e com desconto informado
-entra se superar o valor mínimo.
-
-Abas do arquivo:
+A lista de exceções do mês, `2-Checks/lista_excecoes/excecoes_livres_<UF>_<ref>.xlsx`, tem o mesmo formato da dos
+cativos:
 
 | Aba | Conteúdo |
 |---|---|
-| `Por_conta` | Uma linha por conta contrato: valores usados pelo processo (`Ctg.tar.`, `ZnTemp.`, `Detalhe`, `Acessante`), o nome do cliente no cadastro, cada um seguido de uma coluna com o sufixo `correto` (fundo cinza claro) para o faturamento preencher; motivo, pista de chave compatível, documentos, receita e observação do faturamento. Coluna "correto" em branco = o valor usado está certo |
-| `Detalhe_linhas` | Linha a linha: grandeza, quantidade, receita, tarifa aplicada, chave usada e faixa aceita |
-| `Divergencia_desconto` | Contas com divergência de desconto: todos os documentos da conta (para ler o refaturamento com o estorno e a conta nova), com tipo de fatura, valor total, desconto pela tarifa, desconto informado e diferença. As três primeiras linhas descrevem a tolerância usada |
+| `Leia-me` | As abas, os dois tipos de inferência e as inferências do processo (o que significa e como é identificada), pelo catálogo `3-Py/lib/inferencias.py` |
+| `Resumo` | Por motivo de 2ª passada e por inferência: linhas, documentos, receita tarifável, diferença líquida e em módulo (MR$) |
+| `Docs 2a passada` | Só os documentos que geram 2ª passada, acima de R$ 1: `CHAVE SEM TARIFA`, `RECEITA SEM QUANTIDADE`, `TARIFA APLICADA FORA DA FAIXA DA CHAVE`; com a tarifa implícita, o valor pela tarifa e o detalhe da faixa da chave |
+| `Inferências` | Só as inferências a confirmar: acessante identificado pela tarifa e desconto de fonte incentivada inferido pela tarifa sem subsídio informado na base (`Detalhe`: desconto pela tarifa em R$) |
 
-A coluna `Chave compatível (pista)` sugere outra chave do PCAT do mesmo subgrupo e posto cuja faixa explica
-a tarifa aplicada (por exemplo, a tarifa APE). É uma pista para o faturamento: o processo não troca a chave
-sozinho.
+`[CE]` out/2026: 76 documentos geram 2ª passada (0,43 MR$ em módulo, 0,03 MR$ líquido); 58 documentos a
+confirmar (2 de acessante, 56 de desconto sem subsídio informado, 8,11 MR$ de receita tarifável).
 
 ## Passo 8 — Agrupar
 
@@ -317,8 +328,18 @@ Não há faixas de benefício social nos livres; as colunas da Tarifa Social fic
 | 1ª passada — desconto de fonte incentivada | Livres do grupo A e geradoras (regime `fio`): a diferença entre o bloco 1 e a receita é aplicada só no Fio A e no Fio B, com desconto limitado a [0%, 100%] |
 | 2ª passada | O que sobra é distribuído proporcionalmente entre todos os itens do grupo, até o total igualar a receita. Distribuidoras e TE das permissionárias (regime `uniforme`) só têm esta etapa |
 
-O tamanho da 2ª passada é o indicador de qualidade do processo (`[RJ]` out/2026: 0,004 MR$ líquida). A 1ª passada dos livres de fonte
-incentivada é comparada, por categoria tarifária, com o `SUBSCARFI`.
+O tamanho da 2ª passada é o indicador de qualidade do processo (out/2026: `[CE]` 0,03 MR$ líquida, 0,11 MR$ bruta;
+`[RJ]` 0,004 MR$ líquida). A 1ª passada é comparada, por categoria tarifária, com o subsídio informado na base
+(`SUBSCARFI` + `SUBSGERFI`), tolerância de 0,1 MR$:
+
+| out/2026 (MR$) | 1ª passada | Informado | Diferença |
+|---|---|---|---|
+| `[CE]` livres | 19,75 | 16,81 | 2,94 |
+| `[CE]` geração | 2,90 | 0,00 | 2,90 |
+| `[RJ]` livres | 31,52 | 31,47 | 0,05 |
+| `[RJ]` geração | 0,59 | 0,00 | 0,59 |
+
+A geração não tem subsídio informado na base.
 
 ## Passo 10 — Conferências
 
@@ -326,7 +347,7 @@ incentivada é comparada, por categoria tarifária, com o `SUBSCARFI`.
 |---|---|
 | Bloco 2 = receita, grupo a grupo | A abertura fecha no faturado |
 | TA = BE + CVA + FIN no bloco 2 | As camadas continuam coerentes depois da 2ª passada |
-| Tarifável + não tarifável = `TOTAL_FAT` da base | Nenhum real se perdeu no desdobramento |
+| Tarifável + não tarifável = receita da base (soma das colunas) | Nenhum real se perdeu no desdobramento |
 
 Grupos com receita e bloco 1 zerado (receita sem quantidade) não têm item para receber a receita: ficam como
 resíduo não ajustável, informado.
@@ -343,36 +364,106 @@ inteiro. Regras já definidas:
 - Extração (29/11/2026): só os demais BT agrupados (tipo de arquivo, classe, modalidade, subgrupo e data do
   documento); GD, AT, refaturamento, baixa renda, consumo próprio e sem grandeza tarifável documento a
   documento.
-- Não tarifáveis (30/11/2026): UD/ER = ultrapassagem de demanda (a base não traz energia reativa); Outros =
-  `total_fat` − todas as colunas (CIP, parcelamentos, juros, multas, serviços), até a área explicar a
-  composição.
+- Não tarifáveis: UD/ER = ultrapassagem de demanda (a base não traz energia reativa), bandeira e tributos. A
+  receita da base é a soma das colunas; o `total_fat` não entra (02/12/2026). O que ele traz além das colunas
+  (CIP, parcelamentos, juros, multas, serviços?) só será conhecido com as faturas (P16).
 - O não explicado fica como está até a área concluir os ajustes nas bases (30/11/2026).
+- Chave pela tarifa (02/12/2026): demanda cadastrada numa chave de consumo (ex.: A4 Verde) e cobrada pela tarifa
+  de demanda de geração (TUSDg) do mesmo subgrupo, a 1%, é valorizada pela chave de geração. A tarifa cobrada
+  sai da receita ÷ demanda, documento a documento. É inferência a confirmar (erro de cadastro ou de cobrança):
+  out/2026, CE 551 e RJ 266 documentos. Na energia o caso não ocorre (conferido no faturamento regular).
+- Nas listas de exceções, os códigos SAMP aparecem pela descrição do de-para (`src/de-para_samp/de_para_samp.xlsx`,
+  lido por `3-Py/lib/de_para_samp.py`): tipo de arquivo, subgrupo tarifário e classe de consumo.
+- Inferências dos cativos: seção [Inferências](#inferências-livres-e-cativos). A lista de exceções
+  (`excecoes_cativo_<UF>_<ref>.xlsx`) tem as mesmas abas da dos livres, com a `Leia-me`; na aba `Inferências`, AT
+  fatura a fatura e BT agrupado (documentos em `inferencias_cativo_<UF>_<ref>.parquet`).
 
 ---
 
-## Passo 15 — Gerar a planilha
+## Passos 15 e 16 — Gravar as saídas
 
-`1-Entrega/pxq/pxq_<UF>_<ref>.xlsx`, com as abas e colunas de SP:
+Parquet em `1-Entrega/parquet/<UF>_<ref>/`, um arquivo por tabela, com as colunas de SP e as mesmas colunas nos
+livres (`livres_<tabela>`) e nos cativos (`cativo_<tabela>`):
 
-| Aba | Conteúdo |
+| Tabela | Conteúdo |
 |---|---|
-| `Leia-me` | O que cada aba contém e onde é usada |
-| `Componentes` | Os 37 itens na TA, blocos 1 e 2, totais do bloco 2 por camada |
-| `Familias` | As sete famílias, nas 4 camadas, blocos 1 e 2 |
-| `Componentes_BE` | Os itens na base econômica, com os totais por camada dos dois blocos |
-| `Nao_tarifaveis_linha` | Cada linha não tarifável da base |
-| `Lotes_sem_calendario` | Mantida pelo layout de SP; vazia enquanto a base não trouxer o lote |
-| `APE_Fonte_Incentivada` | Documentos dos livres classificados como APE e/ou fonte incentivada (Passo 4c) |
+| `componentes` | Os 37 itens na TA, blocos 1 e 2, totais do bloco 2 por camada, com `Tipo de mercado (MR)` e `Inferência` |
+| `componentes_be` | Os itens na base econômica, com os totais por camada dos dois blocos |
+| `familias` | As sete famílias, nas 4 camadas, blocos 1 e 2 |
+| `nao_tarifaveis` | Não tarifáveis agrupados |
+| `regulacao` | Entrega item a item nas camadas BE, CVA e FIN, no layout de SP |
+| `regulacao_mr` | Entrega no formato do Mercado Receita (OPÇÃO LIVRE, LIVRE APE, GERAÇÃO, DISTRIBUIÇÃO; Detalhe APE ou fonte incentivada; Agente = acessante), colunas pelo `tbl/de_para_pxq_mr.csv` |
+| `conferencia_informe` | Energia e receita por classe, P × Q × Informe de Gestão |
+| `controle` | Uma linha: totais dos blocos, conferências, subsídio, Informe de Gestão (`CONFERENCIAS_OK`, `SUBSIDIO_OK`, `INFORME_OK`) |
 
-Diferenças de conteúdo em relação a SP: `Source` = SAMP (base SAMP LV) ou SD (SD e TE das permissionárias),
-como em SP (BW ou SD); `Qtd. Cta.contrato` no lugar de
-`Linhas de origem`; `Flag Cli.Liv./ Cat.` com a classificação do Passo 4c, além de GERAÇÃO, DISTRIBUIÇÃO e SUPRIMENTO.
+O Excel sai só na consolidação (Passo 17), quando livres e cativos do mês estiverem processados.
 
-## Passo 16 — Saída para a Regulação
+## Passo 17 — Consolidação do mês (Excel)
 
-`1-Entrega/pxq_regulacao/PxQ_regulacao_<UF>_<ref>.xlsx`, uma aba, com as linhas e colunas de SP: identificação,
-quantidades (energia com TUSD, energia com TE, demanda), receita e a entrega (bloco 2) item a item nas camadas
-BE, CVA e FIN. A coluna `Covid Migrantes` é mantida pelo layout.
+`3-Py/1-Entrega/consolida_pxq.py <UF> <AAAA-MM>` junta livres e cativos (empilhados, coluna `Source`) e gera os
+mesmos produtos de SP:
+
+| Arquivo | Conteúdo |
+|---|---|
+| `1-Entrega/pxq/pxq_<UF>_<ref>.xlsx` | Leia-me, Resumo (quadro do README, seção 5.1, por processo e total), Componentes, Componentes_BE, Familias, Nao_tarifaveis_linha, Conferencia_Informe e Controle |
+| `1-Entrega/pxq_regulacao/PxQ_regulacao_<UF>_<ref>.xlsx` | PxQ_regulacao (bloco 2 em BE, CVA e FIN) e Regulacao_MR (formato do Mercado Receita) |
+| `1-Entrega/receita_faturada/receita_faturada_<UF>_<ref>.xlsx` | Layout Receita Faturada (modelo `common/tbl/modelo/De-Para_Modelo_PyC_sugerido.xlsx`, cópia do de SP), em R$ mil, com a aba Conferencia |
+
+**Bloqueio.** Nenhum Excel é gerado, e o motivo é listado, se faltar alguma tabela de um dos dois processos, se a
+tabela `controle` de algum deles não tiver `CONFERENCIAS_OK` ou se as tabelas de um processo forem de execuções
+diferentes.
+
+**Layout Receita Faturada.** Regras do conversor de SP, com as diferenças do SAMP:
+
+- opção de compra: livres (fonte incentivada e APE inclusive) em LIVRE; `DISTRIBUIÇÃO` em USO D; cativos pelo tipo
+  de mercado: GD I em SCEE - GD1, GD II e GD III em SCEE - GD2, GD0 e regular em CATIVO (tarifáveis e não
+  tarifáveis);
+- não tarifáveis pelo nome do SAMP: ICMS, PIS e COFINS; bandeira; ultrapassagem e energia reativa explícita (SD)
+  em UD/ER;
+- tributos sem parcela TE/TUSD no SAMP: repartidos entre D e E pela proporção do bloco 2 total da mesma opção,
+  classe e tipo de faturamento;
+- REFAT, REFAT estorno e REFAT conta nova na grade REFAT; sem CNR e sem calendário de leitura na base SAMP.
+
+A aba Conferencia concilia o total gravado com a receita total do P × Q (diferença zero) e abre a coluna Outros
+por lançamento. Outros recebe só linhas tarifárias sem tarifa e o resíduo sem item tarifário; o `TOTAL_FAT` não
+entra.
+
+# Inferências (livres e cativos)
+
+Uma inferência explica a receita de uma fatura com uma informação que a base não traz. Quando há inferência, a
+tarifa explica a receita: não há 2ª passada. O que a tarifa não explica vai para a aba `Docs 2a passada` da lista
+de exceções. A inferência fica aberta no P × Q, na coluna `Inferência`, e cada uma é de um de dois tipos:
+
+| Tipo | O que é | Onde aparece |
+|---|---|---|
+| Regra de faturamento | Falta uma informação na base, e o processo reconhece uma regra de cobrança conhecida e correta que explica o valor faturado. Nada na base contradiz a explicação: a base está certa, só incompleta. | Aba `Resumo` da lista de exceções e coluna `Inferência` do P × Q; não precisa de confirmação |
+| A confirmar | A explicação encontrada contradiz o que a base ou o cadastro informam, ou há mais de uma explicação possível. A receita fecha, mas supondo que alguma informação da base está errada; o Faturamento precisa dizer se o erro é da base (cadastro) ou da cobrança. | Também na aba `Inferências`, fatura a fatura, para o Faturamento |
+
+Exemplo: no refaturamento, a base não traz a data da fatura original, e a tarifa cobrada mostra a vigência (regra
+de faturamento: a base está certa, só incompleta). Na demanda faturada pela tarifa de geração, o cadastro diz A4
+Verde e a cobrança foi pela TUSDg (a confirmar: ou o cadastro ou a cobrança está errado).
+
+As inferências, uma por linha (catálogo comum em `3-Py/lib/inferencias.py`, que também alimenta a aba `Leia-me`
+das listas de exceções; texto igual ao da coluna `Inferência`):
+
+| Processo | Inferência | Tipo | O que significa | Como é identificada |
+|---|---|---|---|---|
+| Livres | Fonte incentivada reconhecida pela tarifa | Regra de faturamento | Cliente livre de fonte incentivada, com desconto no fio (TUSD) de 50% ou 100%. | Tarifa de demanda cobrada abaixo da TUSD cheia da chave (desconto acima de 2%); o percentual sai da própria tarifa. O desconto entra na 1ª passada. |
+| Livres | Desconto fora de 0%, 50% ou 100% | Regra de faturamento | Fonte incentivada com percentual de desconto diferente dos usuais (ex.: 20%, 30%, 40%). | Percentual calculado pela tarifa de demanda cobrada, confirmado pelo subsídio informado na base (SUBSCARFI). |
+| Livres | APE reconhecido pela tarifa | Regra de faturamento | Autoprodutor por equiparação (APE), isento de encargos. | Tarifa da energia fora ponta cobrada igual à tarifa APE da chave no PCAT (e diferente da do livre). |
+| Livres | Subclasse REVENDA lida como uso da distribuicao | Regra de faturamento | Outra distribuidora conectada à rede (subclasse REVENDA), faturada pelo uso da distribuição. | Tarifa cobrada igual à tarifa "Distribuição" do PCAT. |
+| Livres | Acessante identificado pela tarifa | A confirmar | Usina ou distribuidora acessante, cuja tarifa é publicada por acessante, identificada sem o cadastro. | Tarifa cobrada comparada com a de cada acessante do mesmo subgrupo, posto e unidade. Mais de um acessante pode ter a mesma tarifa (vale o primeiro em ordem alfabética): o valor não muda, mas o nome pode estar errado. |
+| Livres | Desconto de fonte incentivada inferido pela tarifa, sem subsidio informado na base | A confirmar | Desconto de fonte incentivada cobrado sem o subsídio correspondente informado na base. | Tarifa de demanda com desconto, mas sem SUBSCARFI na conta: ou falta o subsídio na base, ou o desconto foi concedido indevidamente. Detalhe: desconto pela tarifa em R$. |
+| Cativos | Vigencia do refaturamento identificada pela tarifa | Regra de faturamento | Refaturamento de conta de mês anterior, cobrado pela tarifa da época da conta original. | A base não traz a data da fatura original: vale a vigência cuja tarifa fica mais perto da receita, a 3%. Sem nenhuma, vigência do mês anterior e o documento vai para Docs 2a passada. |
+| Cativos | Tarifa Social sem faixa gratuita | Regra de faturamento | Conta da Tarifa Social cobrada sem a faixa gratuita (toda a energia na Baixa Renda). | Entre os regimes possíveis da Tarifa Social, é o que explica a receita, a 3%. |
+| Cativos | GD classificado pela receita | Regra de faturamento | Conta de GD (geração distribuída) na classe GD I, II ou III informada pelo tipo de arquivo. | Valor da conta pelas regras do SCEE (Lei 14.300/2022) da classe bate com a receita, a 1%. |
+| Cativos | Consumo minimo inferido | Regra de faturamento | Conta de GD cobrada pelo custo de disponibilidade (30, 50 ou 100 kWh), maior que a energia da base. | Energia implícita pela receita igual a um dos mínimos, a 2%; a diferença é valorizada como consumo mínimo. |
+| Cativos | Tarifa Social faturada como Desconto Social | A confirmar | Conta cadastrada na Tarifa Social e cobrada pela regra do Desconto Social. | Entre os regimes possíveis da Tarifa Social, o Desconto Social é o que explica a receita, a 3%. |
+| Cativos | GD classificado pela receita em classe diferente da base | A confirmar | Conta de GD cobrada pela regra de uma classe (GD I, II ou III) diferente da informada no tipo de arquivo, ou de arquivo de GD sem classe. | Só a regra da outra classe explica a receita, a 1%. |
+| Cativos | Demanda faturada pela tarifa de geracao (cadastro em outra chave) | A confirmar | Cliente cadastrado numa chave de consumo (ex.: A4 Verde) com a demanda cobrada pela tarifa de geração (TUSDg) do mesmo subgrupo: erro de cadastro ou de cobrança. | Tarifa de demanda cobrada (receita ÷ demanda) fora de 3% da tarifa da chave e a 1% da TUSDg do subgrupo; a demanda é valorizada pela chave de geração. |
+
+Inferência nova entra primeiro no catálogo; o processo avisa quando escreve uma inferência fora dele ou quando a
+lista de inferências a confirmar diverge do catálogo.
 
 ## Vocabulário
 

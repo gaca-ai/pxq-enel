@@ -26,6 +26,8 @@ SAMP/1-Entrega/pxq/
 # Exceção: modelo do layout Receita Faturada (só cabeçalhos e de-para, sem dados)
 !SP/BW/tbl/modelo/De-Para_Modelo_PyC.xlsx
 !SP/BW/tbl/modelo/De-Para_Modelo_PyC_sugerido.xlsx
+!common/tbl/modelo/De-Para_Modelo_PyC.xlsx
+!common/tbl/modelo/De-Para_Modelo_PyC_sugerido.xlsx
 
 # Exceção: normas do contexto regulatório (PDFs públicos da ANEEL e do Planalto)
 !common/contexto_regulatorio/**/*.pdf

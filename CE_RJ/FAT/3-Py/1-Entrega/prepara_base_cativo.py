@@ -36,7 +36,7 @@ import pyarrow as pa
 import pyarrow.parquet as pq
 
 ROOT = Path(os.environ.get("PXQ_ROOT", r"C:\python_projects\claude\p_x_q"))
-UF = os.environ.get("PXQ_UF", "CE")               # CE or RJ
+UF = os.environ.get("PXQ_UF", "RJ")               # CE or RJ
 REF = os.environ.get("PXQ_REF", "2026-10")        # accounting month (AAAA-MM)
 
 FAT = ROOT / "CE_RJ" / "FAT"

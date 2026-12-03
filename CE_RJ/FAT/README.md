@@ -28,8 +28,9 @@ Valores monetários em milhões de reais (MR$), energia em MWh e demanda em MW.
 | Tarifa proporcional | Calendário de leitura por lote | Base sem data de leitura nem mês de referência: tarifa do mês contábil (vigências ponderadas pelos dias do mês). SD e TE das permissionárias: tarifa do mês de consumo |
 | Vigências tarifárias | Reajuste anual (julho), uma vigência por ano | `[RJ]` reajuste em 15/03. `[CE]` reajuste em 22/04 e, em 2026, recálculo pelo UBP (Uso do Bem Público) a partir de 26/08/2026, tratado como nova vigência. Tabela de tarifas comum a RJ, CE e SP, de 2021 a 2026 (histórico pelos dados abertos da ANEEL, para o refaturamento) |
 | Refaturamento | Tarifa do mês | Base sem data da fatura original: vigência identificada pela tarifa implícita; sem identificação, mês anterior e lista de exceções (paliativo, `sessions.md`) |
-| Lista de exceções | — | Arquivo mensal com toda linha sem associação direta de tarifa e toda divergência de desconto, por conta contrato, para o faturamento indicar a tarifa correta; abas `Geradoras` (nome da usina) e `APE` (confirmação) |
-| Saídas | `pxq_<ref>.xlsx` e `PxQ_regulacao_<ref>.xlsx` | Mesmas abas e colunas de SP, no arquivo `pxq_<UF>_<ref>.xlsx`; muda o conteúdo de três colunas (`Source` = SAMP ou SD; `Qtd. Cta.contrato` no lugar de `Linhas de origem`; `Flag Cli.Liv./ Cat.` com a classificação APE e fonte incentivada) e há uma aba a mais (`APE_Fonte_Incentivada`) |
+| Lista de exceções | — | Arquivo mensal por processo (`excecoes_livres_<UF>_<ref>.xlsx`, `excecoes_cativo_<UF>_<ref>.xlsx`), mesmo formato: aba `Leia-me` (abas, tipos de inferência e o catálogo das inferências do processo), aba `Resumo`, aba `Docs 2a passada` (só o que gera 2ª passada) e aba `Inferências` (só as inferências a confirmar com o faturamento); códigos SAMP pela descrição do de-para. Inferências que explicam a receita ficam abertas no P × Q, na coluna `Inferência` |
+| Não tarifáveis | Linhas do BW por código | Colunas da base: ultrapassagem e energia reativa explícita (só no SD) em UD/ER, bandeira, ICMS, PIS e COFINS; a base SAMP não traz energia reativa. A receita é a soma das colunas, nos livres e nos cativos; o total faturado não entra (só informado, até as faturas explicarem a diferença: P16 e P28) |
+| Saídas | `pxq_<ref>.xlsx` e `PxQ_regulacao_<ref>.xlsx` | Parquet por processo em `1-Entrega/parquet/<UF>_<ref>/` (`livres_<tabela>`, `cativo_<tabela>`), com as colunas de SP e as mesmas colunas nos dois processos: componentes, componentes_be, familias, nao_tarifaveis, regulacao, regulacao_mr (formato do Mercado Receita), conferencia_informe e controle. O Excel sai na consolidação (`consolida_pxq.py`), com livres e cativos do mês processados: `pxq_<UF>_<ref>.xlsx`, `PxQ_regulacao_<UF>_<ref>.xlsx` e `receita_faturada_<UF>_<ref>.xlsx` (layout Receita Faturada de SP) |
 
 ## 1. Objetivo
 
@@ -44,6 +45,7 @@ p_x_q/
 │   ├── 3-Py/extrai_pcat.py       PCATs e dados abertos da ANEEL -> tabela de tarifas
 │   ├── 3-Py/le_aneel_componentes.py  leitura dos dados abertos da ANEEL (componentes tarifárias)
 │   ├── tbl/tarifas/tarifa_long.csv
+│   ├── tbl/modelo/               modelo do layout Receita Faturada (cópia do de SP)
 │   └── contexto_regulatorio/     embasamento regulatório e normas (PDF)
 └── CE_RJ/
     ├── docs/
@@ -55,17 +57,19 @@ p_x_q/
     │   ├── 1-Entrega/
     │   │   ├── Abertura_PxQ.ipynb
     │   │   ├── procedimentos/PROCEDIMENTO_PXQ.md
-    │   │   ├── pxq/              saída principal (pxq_<UF>_<ref>.xlsx)
-    │   │   └── pxq_regulacao/    saída para a Regulação (PxQ_regulacao_<UF>_<ref>.xlsx)
+    │   │   ├── parquet/<UF>_<ref>/  saídas do mês (livres_<tabela>, cativo_<tabela>)
+    │   │   ├── pxq/, pxq_regulacao/, receita_faturada/  Excel da consolidação do mês
     │   ├── 2-Checks/
-    │   │   ├── Informe_Gestao/   Informe de Gestão do mês (conferência da energia)
+    │   │   ├── Informe_Gestao/   Informe de Gestão do mês (conferência dos totais de energia e receita)
     │   │   ├── lista_excecoes/   listas de exceções do mês (livres e cativos)
     │   │   ├── pxq_cativo_documento/  P × Q dos cativos documento a documento (referência)
-    │   │   └── gd/               classificação suspeita da GD pela receita
+    │   │   └── gd/               GD: classificação pela receita, documentos de um motivo e amostra de faturas
     │   ├── 3-Py/
+    │   │   ├── lib/              informe_gestao.py (Informe de Gestão), inferencias.py (catálogo), de_para_samp.py
     │   │   ├── README_py.md      inventário do código de SP reaproveitável
-    │   │   ├── 1-Entrega/        prepara_base_cativo.py (base -> 2 parquets), pxq_cativo.py (P × Q dos cativos)
-    │   │   └── 2-Checks/         pxq_cativo_documento.py, classifica_gd.py
+    │   │   ├── 1-Entrega/        prepara_base_cativo.py (base -> 2 parquets), pxq_cativo.py (P × Q dos cativos),
+    │   │   │                     consolida_pxq.py (parquet -> Excel)
+    │   │   └── 2-Checks/         pxq_cativo_documento.py, classifica_gd.py, extrai_docs_excecao.py
     │   ├── tbl/                  tabelas do processo
     │   └── src/                  arquivos de origem (fora do Git)
     │       ├── LV/               base SAMP LV do mês (livres e geradoras)
@@ -81,12 +85,19 @@ p_x_q/
 | `common/3-Py/extrai_pcat.py` | Lê os PCATs e os dados abertos da ANEEL de RJ, CE e SP e grava a tabela única de tarifas, uma linha por distribuidora, vigência, camada e chave |
 | `common/tbl/tarifas/tarifa_long.csv` | Tabela de tarifas usada pelo notebook (e pela RNF de CE e RJ) |
 | `1-Entrega/Abertura_PxQ.ipynb` | Abertura do faturamento: leitura, chave, tarifa, blocos 1 e 2, conferências e saídas |
-| `1-Entrega/pxq/pxq_<UF>_<ref>.xlsx` | Saída principal, no layout de SP |
-| `1-Entrega/pxq_regulacao/PxQ_regulacao_<UF>_<ref>.xlsx` | Entrega item a item nas camadas BE, CVA e FIN, no layout de SP |
+| `1-Entrega/parquet/<UF>_<ref>/livres_<tabela>.parquet` | Saídas dos livres: componentes, componentes_be, familias, nao_tarifaveis, regulacao, regulacao_mr, conferencia_informe, controle |
+| `1-Entrega/parquet/<UF>_<ref>/cativo_<tabela>.parquet` | Saídas dos cativos, mesmas tabelas e colunas |
+| `3-Py/lib/informe_gestao.py` | Localiza o Informe de Gestão do mês (nomes diferentes no CE e no RJ), lê as tabelas pelo título e confere energia e receita |
+| `3-Py/lib/inferencias.py` | Catálogo das inferências (tipo, significado, como é identificada); alimenta a aba `Leia-me` das listas de exceções e confere as inferências de cada execução |
+| `3-Py/lib/de_para_samp.py` | Descrição dos códigos SAMP (`src/de-para_samp/de_para_samp.xlsx`) para as listas de exceções |
+| `3-Py/1-Entrega/consolida_pxq.py` | Consolidação do mês: `pxq_<UF>_<ref>.xlsx`, `PxQ_regulacao_<UF>_<ref>.xlsx` e `receita_faturada_<UF>_<ref>.xlsx`; bloqueia o mês incompleto ou com conferência falhando |
+| `common/tbl/modelo/De-Para_Modelo_PyC_sugerido.xlsx` | Modelo do layout Receita Faturada (cópia do de SP, com a linha GERAÇÃO / E); o original ao lado |
+| `3-Py/2-Checks/extrai_docs_excecao.py` | Documentos de um motivo da lista de exceções dos cativos com todas as colunas da base, a descrição dos códigos e o resultado do P × Q (`2-Checks/gd/docs_<motivo>_<UF>_<ref>.xlsx`) |
+| `tbl/de_para_pxq_mr.csv` | De-para item do P × Q -> colunas do Mercado Receita (copiado de SP) |
 | `3-Py/readme/tabelas_readme.ipynb` | Gera as tabelas da seção 5 do README (`2-Checks/tabelas_readme/tabelas_readme_<UF>.md` e `.xlsx`) |
-| `2-Checks/lista_excecoes/lista_excecoes_<UF>_<ref>.xlsx` | Contas contrato sem associação direta de tarifa ou com divergência de desconto, e as geradoras e os APE a identificar, para o faturamento |
+| `2-Checks/lista_excecoes/excecoes_<livres|cativo>_<UF>_<ref>.xlsx` | Documentos que geram 2ª passada e inferências a confirmar, para o faturamento |
 | `src/LV/<MM>.<AAAA>_SAMP_<UF> LV.XLSX` | Base de livres e geradoras do mês |
-| `src/SD/*.xlsx` | `[RJ]` SD da Elektro, uma aba por mês (`<mmm><aa>`) |
+| `src/SD/SD <UF> *.xlsx` | `[RJ]` SD da Elektro, uma aba por mês (`<mmm><aa>`); o arquivo é procurado pela distribuidora no nome. `[CE]` não há |
 | `src/TE_PERMISSIONARIAS/<AAAAMM>_TE_<UF>_permissionarias*.xlsx` | `[RJ]` TE da energia comprada pelas permissionárias, do mês |
 | `src/cadastro/SAMP_Arquivos_Cadastro_Permissionarias_e_Geradoras_<UF>_<AAMM>.csv` | `[RJ]` Cadastro de permissionárias, distribuidoras e geradoras por conta contrato; só identifica os clientes (opcional) |
 | `src/CAT/<UF>_FAT_Cativo_<AAAA>.<MM>.csv` | Base SAMP de documentos dos cativos do mês (e cache em parquet) |
@@ -97,7 +108,7 @@ p_x_q/
 | `3-Py/2-Checks/pxq_cativo_documento.py` | P × Q dos cativos documento a documento e simulação da extração agrupada (referência de desenvolvimento, não entregável) |
 | `3-Py/2-Checks/classifica_gd.py` | Classificação suspeita da GD (GD I, II e III) pela receita, para a área de faturamento |
 | `3-Py/2-Checks/gera_perguntas_cativo.py` | Gera `2-Checks/lista_excecoes/perguntas_cativo_<UF>_<ref>.xlsx`: os documentos de cada pergunta sobre o não explicado dos cativos, uma aba por pergunta |
-| `2-Checks/Informe_Gestao/Informe_de_Gestão_<AAAAMM>_(Enel Distribuição <UF>).xlsb` | Informe de Gestão do mês |
+| `2-Checks/Informe_Gestao/*.xlsb` | Informe de Gestão do mês (`[RJ]` `Informe_de_Gestão_<AAAAMM>_(Enel Distribuição RJ).xlsb`; `[CE]` `Informe de Gestão <AAAA> (Enel Distribuição CE)_<AAAAMM>.xlsb`) |
 
 **Rotina mensal:**
 
@@ -105,9 +116,13 @@ p_x_q/
    mês no SD (`src/SD`), o arquivo da TE das permissionárias (`src/TE_PERMISSIONARIAS`) e, quando vier, o
    cadastro de clientes (`src/cadastro`), com o nome padrão.
 2. No notebook, ajustar `DISTRIBUIDORA` e `REFERENCIA` (Passo 0).
-3. Rodar o notebook inteiro e verificar que o Passo 10 termina com "TODAS AS CONFERENCIAS OK".
-4. Enviar a lista de exceções do mês ao faturamento.
-5. A cada nova vigência tarifária: incluir o PCAT em `src/PCAT`, a vigência em `common/3-Py/extrai_pcat.py`
+3. Rodar o notebook inteiro e verificar que o Passo 10 termina com "TODAS AS CONFERENCIAS OK" e o total do
+   Informe de Gestão fecha (energia e receita).
+4. Cativos: rodar `3-Py/1-Entrega/prepara_base_cativo.py` e `pxq_cativo.py` (`PXQ_UF`, `PXQ_REF`) e verificar
+   "TODAS AS CONFERENCIAS OK".
+5. Rodar `3-Py/1-Entrega/consolida_pxq.py <UF> <AAAA-MM>` (Excel do mês; bloqueia se faltar algum processo).
+6. Enviar as listas de exceções do mês ao faturamento.
+7. A cada nova vigência tarifária: incluir o PCAT em `src/PCAT`, a vigência em `common/3-Py/extrai_pcat.py`
    e rodar o script.
 
 Requisitos do ambiente, além dos pacotes de SP: `pyxlsb` (leitura do Informe de Gestão) e `pyarrow` (parquet).
@@ -155,18 +170,18 @@ O notebook `Abertura_PxQ.ipynb` segue os passos de SP, com três passos novos (4
 | Passo | O que faz |
 |---|---|
 | 0 | Parâmetros: distribuidora, mês, tolerâncias da conferência de desconto |
-| 1 | Lê a base SAMP LV (só linhas com número de documento), retira a TE das permissionárias, lê o arquivo da TE e o SD (opcionais) e confere a energia com o Informe de Gestão |
-| 2 | Desdobra cada documento em linhas por grandeza; separa tarifável (energia e demanda) de não tarifável (ultrapassagem, bandeira, ICMS, PIS, COFINS, Outros) |
+| 1 | Lê a base SAMP LV (só linhas com número de documento; códigos como texto ou número), retira a TE das permissionárias, lê o arquivo da TE e o SD (opcionais) e confere a energia com o Informe de Gestão |
+| 2 | Desdobra cada documento em linhas por grandeza; separa tarifável (energia e demanda) de não tarifável (ultrapassagem, energia reativa do SD, bandeira, ICMS, PIS, COFINS); receita da base = soma das colunas, sem o `TOTAL_FAT` |
 | 3 | Monta a chave tarifária a partir da categoria tarifária e da coluna; classe pela subclasse |
 | 4 | Tarifa do mês, da tabela comum de tarifas |
 | 4b | Acessantes com tarifa própria: geradoras A2 pela tarifa aplicada; distribuidoras pelo cadastro de clientes (`[RJ]`) ou, sem ele, pela tarifa |
 | 4c | Classificação dos livres: APE e fonte incentivada (com o percentual) |
 | 5 a 7 | Quantidade, parcelas que incidem (no livre, só TUSD; na TE das permissionárias, só TE) e bloco 1 |
-| 7b | Associação direta da tarifa e conferência do desconto contra o `SUBSCARFI`: grava a lista de exceções |
+| 7b | Associação direta da tarifa e inferências: grava a lista de exceções |
 | 8 | Agrupa as linhas, com as chaves de grupo de SP |
 | 9 | Bloco 2: regime APE (isenção dos encargos), 1ª passada (desconto de fonte incentivada no Fio A e Fio B) e 2ª passada |
-| 10 | Conferências |
-| 15 e 16 | Gravam as saídas no layout de SP |
+| 10 | Conferências, subsídio (1ª passada × `SUBSCARFI` + `SUBSGERFI`) e Informe de Gestão (totais de energia e receita) |
+| 15 e 16 | Gravam as saídas em parquet, com as colunas de SP, e a tabela de controle |
 
 ### 4.1 Cativos (em desenvolvimento)
 
@@ -191,11 +206,18 @@ da extração agrupada que a TI vai construir; não é etapa do procedimento men
 - Extração (29/11/2026): só os demais BT agrupados, por tipo de arquivo, classe, modalidade, subgrupo e data do
   documento; o resto documento a documento (cerca de 840 mil linhas por mês no RJ). Simulado em out/2026, o
   resultado é igual ao documento a documento.
-- Não tarifáveis (30/11/2026): UD/ER = ultrapassagem de demanda (a base não traz energia reativa); Outros =
-  `total_fat` − todas as colunas.
-- `[RJ]` out/2026: receita tarifável 536,19 MR$; não explicado líquido −0,88 MR$ e absoluto 11,11 MR$ (2,1%),
-  concentrado na GD e na baixa renda de consumo alto. Fica como está até a área concluir os ajustes nas bases
-  (30/11/2026); as perguntas estão em `perguntas_cativo_<UF>_<ref>.xlsx`.
+- Não tarifáveis: UD/ER = ultrapassagem de demanda (a base não traz energia reativa), bandeira e tributos. A
+  receita da base é a soma das colunas; o `total_fat` não entra (02/12/2026, livres e cativos).
+- Chave pela tarifa (02/12/2026): demanda cadastrada como consumo e cobrada pela TUSDg do subgrupo é valorizada
+  pela chave de geração (inferência a confirmar; out/2026: CE 551 e RJ 266 documentos).
+- `[RJ]` out/2026: receita tarifável 536,19 MR$; bloco 1 569,14; Tarifa Social −32,80; 2ª passada −0,15 MR$
+  (bruta 7,70 por grupo). Informe de Gestão: energia +0,00%, receita +0,27%.
+- `[CE]` out/2026: receita tarifável 474,76 MR$; bloco 1 533,37; Tarifa Social −60,20; irrigação e aquicultura
+  −6,62; 2ª passada +8,20 (bruta 9,99 por grupo), quase toda nas contas de GD com energia zero na base e receita de
+  energia (88.996 documentos, motivo "GD0: receita acima da energia"): a base traz a energia líquida da
+  compensação, sem a energia compensada sobre a qual incide o Fio B. Amostra de 12 faturas pedida ao faturamento
+  (`2-Checks/gd/amostra_faturas_gd0_CE_2026-10_v2.xlsx`). Informe de Gestão: energia +0,00%, receita +0,87%
+  (Comercial +5,69 MR$, a investigar).
 
 Decisões e pendências em [`sessions.md`](sessions.md).
 
@@ -203,59 +225,81 @@ Decisões e pendências em [`sessions.md`](sessions.md).
 
 ### 5.1 Do valor pela tarifa ao valor faturado
 
-`[RJ]` Livres, geradoras, SD e TE das permissionárias, outubro de 2026 (4.917 documentos, 2.540 contas
-contrato):
+Livres, geradoras, SD, TE das permissionárias e cativos juntos, uma tabela por distribuidora e uma coluna por mês.
+Gerado por `3-Py/1-Entrega/consolida_pxq.py` (aba `Resumo` do `pxq_<UF>_<ref>.xlsx`, que também abre livres e
+cativos). (d') é o desconto de irrigação e aquicultura no horário reservado (cativos). Nos cativos, (i) soma o
+módulo da 2ª passada por grupo do P × Q, não por documento: é um piso da 2ª passada bruta.
 
-Tabelas geradas por `3-Py/readme/tabelas_readme.ipynb` (mesmo formato de SP, só com as linhas válidas para RJ e CE).
+`[CE]` Valores absolutos (MR$) e em relação à receita faturada (% de (a)):
 
-Valores absolutos:
-
-| Item | Unidade | out |
+| Item | out/26 (MR$) | out/26 (% de (a)) |
 |---|---|---|
-| (a) Receita faturada (base tarifável) | R$ milhões | 107,6 |
-| (b) Bloco 1 (tarifa cheia) | R$ milhões | 140,1 |
-| (c) Diferença a explicar, (b) − (a) | R$ milhões | 32,4 |
-| (d) Tarifa Social (faixa gratuita) | R$ milhões | 0,0 |
-| (e) Isenção APE | R$ milhões | −0,3 |
-| (f) Fonte incentivada (1ª passada) | R$ milhões | −32,1 |
-| (g) 2ª passada, líquida | R$ milhões | 0,0 |
-| (h) Resíduo sem item tarifário | R$ milhões | 0,0 |
-| (i) 2ª passada, bruta | R$ milhões | 0,0 |
+| (a) Receita faturada (base tarifável) | 540,07 | 100,00 |
+| (b) Bloco 1 (tarifa cheia) | 621,30 | 115,04 |
+| (c) Diferença a explicar, (b) − (a) | 81,23 | 15,04 |
+| (d) Tarifa Social (faixa gratuita) | −60,20 | −11,15 |
+| (d') Irrigação e aquicultura | −6,62 | −1,23 |
+| (e) Isenção APE | 0,00 | 0,00 |
+| (f) Fonte incentivada (1ª passada) | −22,64 | −4,19 |
+| (g) 2ª passada, líquida | 8,24 | 1,52 |
+| (h) Resíduo sem item tarifário | 0,00 | 0,00 |
+| (i) 2ª passada, bruta | 10,10 | 1,87 |
+| Não tarifáveis (ICMS, PIS, COFINS, bandeira, ultrapassagem, energia reativa) | 196,64 | |
+| Receita da base (soma das colunas) | 736,72 | |
 
-Em relação à receita faturada:
+`[RJ]` Valores absolutos (MR$) e em relação à receita faturada (% de (a)):
 
-| Item | Unidade | out |
+| Item | out/26 (MR$) | out/26 (% de (a)) |
 |---|---|---|
-| (c) Diferença a explicar, (b) − (a) | % de (a) | 30,13 |
-| (d) Tarifa Social (faixa gratuita) | % de (a) | 0,00 |
-| (e) Isenção APE | % de (a) | −0,31 |
-| (f) Fonte incentivada (1ª passada) | % de (a) | −29,83 |
-| (g) 2ª passada, líquida | % de (a) | 0,00 |
-| (h) Resíduo sem item tarifário | % de (a) | 0,00 |
-| (i) 2ª passada, bruta | % de (a) | 0,01 |
+| (a) Receita faturada (base tarifável) | 643,83 | 100,00 |
+| (b) Bloco 1 (tarifa cheia) | 709,22 | 110,16 |
+| (c) Diferença a explicar, (b) − (a) | 65,39 | 10,16 |
+| (d) Tarifa Social (faixa gratuita) | −32,80 | −5,09 |
+| (d') Irrigação e aquicultura | −0,00 | −0,00 |
+| (e) Isenção APE | −0,33 | −0,05 |
+| (f) Fonte incentivada (1ª passada) | −32,11 | −4,99 |
+| (g) 2ª passada, líquida | −0,15 | −0,02 |
+| (h) Resíduo sem item tarifário | 0,00 | 0,00 |
+| (i) 2ª passada, bruta | 7,71 | 1,20 |
+| Não tarifáveis (ICMS, PIS, COFINS, bandeira, ultrapassagem, energia reativa) | 240,58 | |
+| Receita da base (soma das colunas) | 884,41 | |
 
-Além da receita tarifável, há 57,11 MR$ não tarifáveis (ICMS, PIS, COFINS, ultrapassagem e Outros), num total
-faturado de 164,75 MR$: 162,41 MR$ da base SAMP LV e 2,35 MR$ do SD (Elektro, 0,57) e da TE das
-permissionárias (1,78). Nos livres não há Tarifa Social; a linha (d) passa a ter valor com os cativos (Parte II).
+APE: só no RJ (usina de Angra, −0,33 MR$). No CE nenhuma conta tem a tarifa APE na energia fora ponta.
 
-Em relação à primeira rodada (27/11), o não explicado dos livres caiu de 1,5 para 0,0 MR$ (2ª passada líquida de
-0,004 MR$), com as respostas do faturamento: a receita sem quantidade das distribuidoras (+1,78 MR$) é a TE das
-permissionárias, agora valorizada pela TE de suprimento do PCAT, e as contas APE (usina de Angra, −0,32 MR$)
-recebem o regime APE. Não há resíduo não ajustável: o refaturamento é separado em estorno e conta nova
-(Passo 2), e cada parte recebe o próprio desconto.
+`[RJ]` Em relação à primeira rodada (27/11), o não explicado dos livres caiu de 1,5 para 0,0 MR$, com as respostas
+do faturamento: a receita sem quantidade das distribuidoras (+1,78 MR$) é a TE das permissionárias, agora
+valorizada pela TE de suprimento do PCAT, e as contas APE recebem o regime APE. Não há resíduo não ajustável: o
+refaturamento é separado em estorno e conta nova (Passo 2), e cada parte recebe o próprio desconto.
 
 ### 5.2 Validações
 
-`[RJ]` outubro de 2026:
+Outubro de 2026:
 
-| Validação | Resultado |
-|---|---|
-| Bloco 2 = receita, grupo a grupo | Diferença zero |
-| TA = BE + CVA + FIN | Diferença zero |
-| Tarifável + não tarifável = total faturado da base | Diferença zero |
-| Energia da base × Informe de Gestão (livres) | 361.719 (SAMP LV + SD) × 361.861 MWh; 142 MWh a identificar. A energia da TE das permissionárias (5.183 MWh) fica fora: é a mesma já faturada na TUSD das contas filhas |
-| Desconto calculado × desconto informado (`SUBSCARFI`) | 31,518 × 31,475 MR$; a diferença está localizada em 41 contas contrato, listadas na lista de exceções |
-| Fonte incentivada pela tarifa × `SUBSCARFI` | As duas classificações coincidem em todas as contas |
+| Validação | CE | RJ |
+|---|---|---|
+| Bloco 2 = receita, grupo a grupo | Diferença zero | Diferença zero |
+| TA = BE + CVA + FIN | Diferença zero | Diferença zero |
+| Tarifável + não tarifável = total faturado da base | Diferença zero | Diferença zero |
+| Desconto da 1ª passada × informado na base (`SUBSCARFI` + `SUBSGERFI`), MR$ | 22,64 × 16,81 (livres 19,75 × 16,81; geração 2,90 × 0,00) | 32,11 × 31,47 (livres 31,52 × 31,47; geração 0,59 × 0,00) |
+
+Informe de Gestão. A meta é fechar o total de energia e o de receita; a abertura por classe não é meta, porque a
+origem da base do Informe não é conhecida e a energia e a receita podem ser fechadas em separado. P × Q − Informe:
+
+| Grandeza | CE | RJ |
+|---|---|---|
+| Energia (MWh) | 386.829 × 385.752: +1.077 (+0,28%) | 361.719 × 361.861: −142 (−0,04%) |
+| Receita com tributos (MR$) | 91,28 × 86,74: +4,54 (+5,24%) | 135,53 × 143,09: −7,56 (−5,28%) |
+
+A receita da base é a soma das colunas (receita + tributos + UD/ER + bandeira), sem o total faturado (02/12/2026).
+Nos livres, o Informe parece acompanhar o total faturado, mas a base não informa o que compõe a diferença entre o
+total e as colunas (P28): ela fica como diferença base × Informe. Cativos (soma das colunas, sem Consumo Próprio):
+`[CE]` 643,79 × 638,22: +5,57 MR$; `[RJ]` 723,53 × 721,61: +1,92 MR$. `[RJ]` No quadro enviado aos gestores em
+02/12/2026, a diferença dos livres foi −7,35 MR$: os 3 documentos da TE das permissionárias entravam pelo total
+faturado (2,41 MR$); pela soma das colunas, entram com 2,20 MR$.
+
+`[CE]` A diferença de energia é o Uso da Distribuição (1.077 MWh), que o Informe do CE não traz nos livres.
+`[RJ]` A receita da base exclui o ICMS DEVEC, como o Informe; o Informe não tem o SD, e a energia da TE das
+permissionárias (5.183 MWh) fica fora (é a mesma já faturada na TUSD das contas filhas).
 
 ### 5.3 Comparação com o Mercado Receita do reajuste
 
