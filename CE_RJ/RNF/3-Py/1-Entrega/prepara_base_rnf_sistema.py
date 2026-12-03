@@ -10,6 +10,7 @@ Usage (from CE_RJ/RNF):
     python 3-Py/1-Entrega/prepara_base_rnf_sistema.py --ref 2026-09 --nivel BT --uf RJ
     python 3-Py/1-Entrega/prepara_base_rnf_sistema.py --ref 2026-09 --nivel AT --uf RJ --entrada "src/CLIENTES_ALTA_*.txt"
 
+Input (default): src/<UF>/<AAAAMM>/CLIENTES_ALTA_*.txt or CLIENTES_BAIXAT_*.txt
 Output: src/parquet/<UF>_RNF_SISTEMA_<NIVEL>_<AAAAMM>.parquet
 """
 
@@ -35,7 +36,7 @@ CHUNK_ROWS = 500_000                                 # rows per chunk (tune to a
 # Default input pattern per voltage level (overridable with --entrada)
 PADRAO_ENTRADA = {
     "AT": "CLIENTES_ALTA_*.txt",
-    "BT": "CLIENTES_BAIXA_*.txt",
+    "BT": "CLIENTES_BAIXAT_*.txt",
 }
 
 # Expected layout (40 fields, same for AT and BT), in file order
@@ -134,7 +135,8 @@ def main() -> None:
     ap.add_argument("--chunk", type=int, default=CHUNK_ROWS, help="rows per chunk")
     args = ap.parse_args()
 
-    padrao = args.entrada or str(DIR_SRC / PADRAO_ENTRADA[args.nivel])
+    # default input: src/<UF>/<AAAAMM>/<pattern of the level>
+    padrao = args.entrada or str(DIR_SRC / args.uf / args.ref.replace("-", "") / PADRAO_ENTRADA[args.nivel])
     arquivos = sorted(Path(p) for p in glob.glob(padrao))
     if not arquivos:
         sys.exit(f"Nenhum arquivo encontrado: {padrao}")
