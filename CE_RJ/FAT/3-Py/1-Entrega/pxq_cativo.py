@@ -122,6 +122,13 @@ MODALIDADE_GERACAO = "Geração"
 TOL_CHAVE_TARIFA = 0.01                           # implied tariff within 1% of the generation tariff
 # compensated energy: tested in two fields of the base (kWh)
 COLS_SCEE = ["energia_scee_fp", "enelativainjnaoseaplica"]
+# GD II compensated energy inferred by revenue (decision of 04/12/2026): the base brings neither the compensated
+# energy ("Energia Ativa Fornecida" / "Energia Atv Inj ... mPT GD2" of the bill) nor its GD class; 12 CE bills of
+# Oct/2026 confirm revenue = energy of the base x full tariff + compensated energy x GD II charge (to R$ 0.70).
+# Documents no rule explains, with revenue above the energy: compensated energy = excess / GD II charge.
+# With the lock (inferred energy <= energy injected in the month by the unit itself, enelativainjnaoseaplica) it is
+# a billing rule; without it (credits of another unit, no field to bound them) it is an inference to confirm
+COL_INJECAO_PROPRIA = "enelativainjnaoseaplica"
 # conferences (R$)
 TOL_CONFERENCIA = 0.01
 
@@ -248,6 +255,67 @@ TAR_ITENS = tar.set_index(["VIGENCIA", "CAMADA"] + CHAVE)[ITENS]
 TA_ITENS = TAR_ITENS.xs("TA", level="CAMADA")
 print("Vigencias:", VIG["VIGENCIA"].tolist())
 
+# Tariff proportionality of the billing (decision of 03/12/2026): the bill weights the vintages by the days of the
+# reading cycle (REN 1.000, art. 173, par. 2). Group A is read on the first days of the month: cycle = the calendar
+# month before the accounting month, as in the free customers. Low voltage is read throughout the month: cycle =
+# DIAS_CICLO_BT days ending on the document date. Checked by the implied tariff in CE Aug-Sep/2026 (TE about -19% in
+# the recalculation of 26/08): A4 Verde off-peak, every Sep document at the weight of the days of Aug after 26/08,
+# whatever the document date; B1, the new-vintage share grows with the document date as the cycle predicts
+DIAS_CICLO_BT = 30
+_MES_ANTERIOR = pd.Period(REF, freq="M") - 1
+CICLO_AT = (_MES_ANTERIOR.start_time.normalize(), _MES_ANTERIOR.end_time.normalize())
+
+
+def dias_por_vigencia(ini, fim):
+    """Days of the period [ini, fim] in each vintage: {vintage: days}."""
+    dias = {}
+    for v in VIG.itertuples():
+        a, b = max(v.VIGENCIA_INICIO, ini), min(v.VIGENCIA_FIM, fim)
+        if b >= a:
+            dias[v.VIGENCIA] = (b - a).days + 1
+    if not dias:
+        raise ValueError(f"nenhuma vigencia cobre o periodo {ini:%d/%m/%Y} a {fim:%d/%m/%Y}")
+    return dias
+
+
+def registra_mistura(dias):
+    """Vintage label of a reading cycle. A cycle with more than one vintage gets its own label and tariff rows: the
+    vintages weighted by their days (linear, so TA = BE + CVA + FIN still holds); a key missing in one vintage takes
+    the others, with the weight redistributed."""
+    global TA_TOTAL, TAR_ITENS, TA_ITENS
+    if len(dias) == 1:
+        return next(iter(dias))
+    total = sum(dias.values())
+    rot = " + ".join(f"{v} {n}/{total}" for v, n in dias.items())
+    if rot in SUBCLASSES_POR_VIG:
+        return rot
+    niveis_i = ["CAMADA"] + CHAVE
+    num_i = pd.concat([TAR_ITENS.xs(v, level="VIGENCIA") * (n / total) for v, n in dias.items()])
+    den_i = pd.concat([pd.Series(n / total, index=TAR_ITENS.xs(v, level="VIGENCIA").index) for v, n in dias.items()])
+    itens = num_i.groupby(level=niveis_i).sum().div(den_i.groupby(level=niveis_i).sum(), axis=0)
+    num_t = pd.concat([TA_TOTAL.xs(v, level="VIGENCIA") * (n / total) for v, n in dias.items()])
+    den_t = pd.concat([pd.Series(n / total, index=TA_TOTAL.xs(v, level="VIGENCIA").index) for v, n in dias.items()])
+    total_ta = num_t.groupby(level=CHAVE).sum() / den_t.groupby(level=CHAVE).sum()
+    TAR_ITENS = pd.concat([TAR_ITENS, pd.concat({rot: itens}, names=["VIGENCIA"])])
+    TA_ITENS = TAR_ITENS.xs("TA", level="CAMADA")
+    TA_TOTAL = pd.concat([TA_TOTAL, pd.concat({rot: total_ta}, names=["VIGENCIA"])])
+    SUBCLASSES_POR_VIG[rot] = set().union(*(SUBCLASSES_POR_VIG[v] for v in dias))
+    print(f"vigencia proporcional: {rot}")
+    return rot
+
+
+def vigencia_faturamento(lin):
+    """Vintage (or mix of vintages) of billing lines by the reading cycle: group A, the previous calendar month;
+    low voltage, DIAS_CICLO_BT days ending on the document date."""
+    at = lin["SUBGRUPO"].astype(str).str.startswith("A")
+    vig = pd.Series(index=lin.index, dtype=object)
+    if at.any():
+        vig[at] = registra_mistura(dias_por_vigencia(*CICLO_AT))
+    for d in lin.loc[~at, "data"].unique():
+        d = pd.Timestamp(d)
+        vig[~at & (lin["data"] == d)] = registra_mistura(dias_por_vigencia(d - pd.Timedelta(days=DIAS_CICLO_BT - 1), d))
+    return vig
+
 FAMILIA = {
     "FIO A":   ["TUSD_RB", "TUSD_FR", "TUSD_CCT", "TUSD_CCD", "TUSD_CUSD", "TUSDG_T",
                 "TE_TRANSPORTE_ITAIPU", "TE_TUST_ITAIPU", "TE_TUST_CI"],
@@ -332,7 +400,8 @@ def desdobra(docs):
 #   (`consumo_min_inferido` = minimo - energia da base). Fora disso, a energia da base e mantida e o
 #   documento vai para as excecoes.
 #
-# Faturamento: vigencia da data do documento. Refaturamento: vigencia cuja valorizacao fica mais perto
+# Faturamento: vigencias ponderadas pelos dias do ciclo de leitura (grupo A: mes civil anterior; BT: `DIAS_CICLO_BT`
+# dias ate a data do documento). Refaturamento: vigencia cuja valorizacao fica mais perto
 # da receita, dentro de `TOL_VIGENCIA`; sem nenhuma, a regra default e o documento vai para as excecoes.
 #
 # GD do faturamento BT convencional (fora das faixas sociais): a classe (GD I, II ou III) e a regra que explica
@@ -341,6 +410,9 @@ def desdobra(docs):
 # ano (Lei 14.300, art. 27); GD III Fio B + 40% do Fio A + TFSEE + P&D. A energia compensada e testada em
 # `energia_scee_fp` e `enelativainjnaoseaplica`. Mais de uma regra explica: vale o tipo de arquivo da base,
 # se for uma delas; senao, GD0. O encargo sobre a energia compensada vira uma linha propria (SCEE).
+# Nenhuma regra explica e a receita fica acima da energia da base (04/12/2026): GD II com a energia compensada
+# inferida pela receita (excesso / encargo da GD II); com trava (ate a energia injetada no mes pela propria UC)
+# e regra de faturamento; sem trava (creditos de outra UC), inferencia a confirmar.
 #
 # Irrigacao e aquicultura no horario especial (Lei 10.438/2002, art. 25; REN 1.000, art. 186): a energia do horario
 # reservado (`cons_reservado_tusd`) e valorizada pela tarifa cheia da chave, e a reducao do grupo (CE: A 90%, B 73%;
@@ -457,6 +529,7 @@ def classifica_gd(lin):
     lin.loc[lin["CLASSE_GD"] != "", "CLASSE_GD"] = "GD0"
     lin["SCEE"] = ""
     lin["PCT_FIO_B"] = 0.0
+    lin["COMP_INFERIDA"] = ""
     elig = (lin["tipo_arquivo"].isin(TIPOS_GD_CLASSIFICA) & (lin["GRANDEZA"] == "ENERGIA")
             & (lin["MODALIDADE"] == "Convencional") & lin["SUBGRUPO"].str.startswith("B").fillna(False)
             & (lin["FAIXA"] == "") & (lin["SOCIAL"].fillna("") == "") & (lin["T"] > 0)
@@ -497,10 +570,20 @@ def classifica_gd(lin):
     m_esc = np.select([classe == k for k in melhor], [melhor[k][1] for k in melhor], 0.0)
     f_esc = np.select([classe == k for k in melhor], [melhor[k][2] for k in melhor], 0.0)
     e_esc = np.select([classe == k for k in melhor], [melhor[k][3] for k in melhor], 0.0)
+    # no rule explains and the revenue is above the energy: GD II with the compensated energy inferred by revenue
+    excesso = rec - net * tt
+    inferida = (classe == "GD0") & (n == 0) & (f2 > 0) & (excesso > TOL_GD * rec)
+    e_inf = np.where(inferida, excesso / np.where(f2 > 0, f2, 1.0), 0.0)                 # MWh
+    trava = inferida & (e_inf <= comp[COL_INJECAO_PROPRIA] * (1 + TOL_GD))
+    classe = np.where(inferida, "GD II", classe)
+    m_esc = np.where(inferida, 0.0, m_esc)
+    f_esc = np.where(inferida, f2, f_esc)
+    e_esc = np.where(inferida, e_inf, e_esc)
     classif = classe != "GD0"
     minimo = classif & (m_esc * tt > net * tt + e_esc * f_esc)        # the availability cost is billed
     idx = g.index
     lin.loc[idx, "CLASSE_GD"] = classe
+    lin.loc[idx, "COMP_INFERIDA"] = np.select([trava, inferida], ["COM TRAVA", "SEM TRAVA"], "")
     lin.loc[idx[classif], "MINIMO_APLICADO"] = True                  # generic minimum rule skipped
     lin.loc[idx[minimo], "QTD_VAL"] = m_esc[minimo]
     lin.loc[idx[minimo], "CONSUMO_MIN_INFERIDO"] = m_esc[minimo] - net[minimo]
@@ -519,13 +602,14 @@ def classifica_gd(lin):
 
 COLS_LINHA = ["ID", "N_DOCS", "tipo_arquivo", "classe_consumo", "subgrupo_tarifa", "subconjunto", "ORIGEM",
               "SUBGRUPO", "MODALIDADE", "CLASSE", "SUBCLASSE", "SOCIAL", "GRANDEZA", "COL", "POSTO", "UNIDADE",
-              "VIGENCIA", "FAIXA", "CLASSE_GD", "SCEE", "PCT_FIO_B", "INFERENCIA", "CHAVE_CADASTRO", "QTD", "REC", "T",
+              "VIGENCIA", "FAIXA", "CLASSE_GD", "SCEE", "PCT_FIO_B", "INFERENCIA", "CHAVE_CADASTRO", "COMP_INFERIDA",
+              "QTD", "REC", "T",
               "QTD_VAL",
               "CONSUMO_MIN_INFERIDO", "GD_RECEITA_SEM_ENERGIA", "BLOCO1_TA", "AJUSTE_TS", "PCT_IRRIGACAO",
               "AJUSTE_IRRIGACAO"]
 TEXTO_LINHA = ["tipo_arquivo", "classe_consumo", "subgrupo_tarifa", "subconjunto", "ORIGEM", "SUBGRUPO",
                "MODALIDADE", "CLASSE", "SUBCLASSE", "SOCIAL", "GRANDEZA", "COL", "POSTO", "UNIDADE", "VIGENCIA",
-               "FAIXA", "CLASSE_GD", "SCEE", "INFERENCIA", "CHAVE_CADASTRO"]
+               "FAIXA", "CLASSE_GD", "SCEE", "INFERENCIA", "CHAVE_CADASTRO", "COMP_INFERIDA"]
 
 
 def valoriza(docs):
@@ -564,7 +648,7 @@ def sumario_por_id(lin):
         DEMANDA_MW=("_D", "sum"), RECEITA_DEMANDA=("_RD", "sum"), RECEITA_TARIFAVEL=("REC", "sum"), BLOCO1_TA=("BLOCO1_TA", "sum"),
         AJUSTE_TS=("AJUSTE_TS", "sum"), AJUSTE_IRRIGACAO=("AJUSTE_IRRIGACAO", "sum"),
         SEM_TARIFA=("_SEM_T", "any"), GD_RECEITA_SEM_ENERGIA=("_GD_SE", "any"), CLASSE_GD=("CLASSE_GD", "max"),
-        CHAVE_CADASTRO=("CHAVE_CADASTRO", "max"))
+        CHAVE_CADASTRO=("CHAVE_CADASTRO", "max"), COMP_INFERIDA=("COMP_INFERIDA", "max"))
     r["PXQ"] = r["BLOCO1_TA"] + r["AJUSTE_TS"] + r["AJUSTE_IRRIGACAO"]
     r["DIFERENCA"] = r["RECEITA_TARIFAVEL"] - r["PXQ"]
     return r
@@ -580,7 +664,9 @@ def valoriza_bloco(docs):
     lin = desdobra(docs)
     refat = lin["tipo_arquivo"].isin(TIPOS_REFAT)
     default = vigencia_da_data(lin["data"] - pd.DateOffset(months=MESES_DEFAULT_REFAT))
-    lin["VIG_DATA"] = np.where(refat, default, vigencia_da_data(lin["data"]))
+    lin["VIG_DATA"] = default.astype(object)
+    if (~refat).any():
+        lin.loc[~refat, "VIG_DATA"] = vigencia_faturamento(lin[~refat])
     fat = lin[~refat].assign(VIGENCIA=lambda d: d["VIG_DATA"])
     ref = lin[refat].merge(VIG[["VIGENCIA"]], how="cross")
     cand = pd.concat([fat, ref], ignore_index=True)
@@ -607,7 +693,7 @@ def valoriza_bloco(docs):
     achou = melhor["VIGENCIA"].notna()
     ids["VIGENCIA"] = melhor["VIGENCIA"].where(achou, ids["VIG_DATA"])
     ids["REGIME"] = melhor["REGIME"].where(achou, np.where(ids["TS"], "GRATUIDADE", ""))
-    ids["VIG_MOTIVO"] = np.where(~ids["REFAT"], "DATA DO DOCUMENTO",
+    ids["VIG_MOTIVO"] = np.where(~ids["REFAT"], "CICLO DE LEITURA",
                                  np.where(achou, "IDENTIFICADA PELA TARIFA", "DEFAULT (MES ANTERIOR)"))
     ids["REGIME_TS"] = np.where(~ids["TS"], "", np.where(achou, ids["REGIME"] + " (IDENTIFICADO)",
                                                          ids["REGIME"] + " (DEFAULT)"))
@@ -619,8 +705,10 @@ def valoriza_bloco(docs):
 INF_TS_DS = "Tarifa Social faturada como Desconto Social"
 INF_GD_DIVERGE = "GD classificado pela receita em classe diferente da base"
 INF_CHAVE_TARIFA = "Demanda faturada pela tarifa de geracao (cadastro em outra chave)"
+INF_COMP_TRAVA = "Energia compensada da GD II inferida pela receita (ate a energia injetada pela UC)"
+INF_COMP_SEM = "Energia compensada da GD II inferida pela receita (creditos de outra UC)"
 # inferences the billing team has to confirm (the base diverges); the others are billing rules (summary only)
-INFERENCIAS_A_CONFIRMAR = {INF_TS_DS, INF_GD_DIVERGE, INF_CHAVE_TARIFA}
+INFERENCIAS_A_CONFIRMAR = {INF_TS_DS, INF_GD_DIVERGE, INF_CHAVE_TARIFA, INF_COMP_SEM}
 
 
 def inferencia(lin):
@@ -635,6 +723,8 @@ def inferencia(lin):
                   ["", "GD classificado pela receita"], INF_GD_DIVERGE),
         np.where(lin["CONSUMO_MIN_INFERIDO"] != 0, "Consumo minimo inferido", ""),
         np.where(lin["CHAVE_CADASTRO"].fillna("") != "", INF_CHAVE_TARIFA, ""),
+        np.select([lin["COMP_INFERIDA"] == "COM TRAVA", lin["COMP_INFERIDA"] == "SEM TRAVA"],
+                  [INF_COMP_TRAVA, INF_COMP_SEM], ""),
     ]
     texto = pd.Series([" + ".join(p for p in t if p) for t in zip(*partes)], index=lin.index)
     return texto
@@ -661,6 +751,7 @@ out = out.merge(ids.drop(columns=["REFAT", "VIG_DATA"]), left_on="opbel", right_
 for c in ["SEM_TARIFA", "GD_RECEITA_SEM_ENERGIA"]:
     out[c] = out[c].astype("boolean").fillna(False).astype(bool)
 out["CHAVE_CADASTRO"] = out["CHAVE_CADASTRO"].astype(object).where(out["CHAVE_CADASTRO"].notna(), "").astype(str)
+out["COMP_INFERIDA"] = out["COMP_INFERIDA"].astype(object).where(out["COMP_INFERIDA"].notna(), "").astype(str)
 for c in ["ENERGIA_MWH", "CONSUMO_MIN_INFERIDO_MWH", "DEMANDA_MW", "RECEITA_DEMANDA", "RECEITA_TARIFAVEL", "BLOCO1_TA",
           "AJUSTE_TS", "AJUSTE_IRRIGACAO", "PXQ", "DIFERENCA"]:
     out[c] = out[c].fillna(0.0)                              # documents with non-tariff lines only
@@ -1194,6 +1285,7 @@ _partes = [
               ["", "GD classificado pela receita"], INF_GD_DIVERGE),
     np.where(out["CONSUMO_MIN_INFERIDO_MWH"] != 0, "Consumo minimo inferido", ""),
     np.where(out["CHAVE_CADASTRO"] != "", INF_CHAVE_TARIFA, ""),
+    np.select([out["COMP_INFERIDA"] == "COM TRAVA", out["COMP_INFERIDA"] == "SEM TRAVA"], [INF_COMP_TRAVA, INF_COMP_SEM], ""),
 ]
 out["INFERENCIA_DOC"] = [" + ".join(p for p in t if p) for t in zip(*_partes)]
 _inf = out[out["INFERENCIA_DOC"] != ""]

@@ -1,0 +1,119 @@
+C:\python_projects\claude\p_x_q\CE_RJ\FAT\3-Py\1-Entrega\pxq_cativo.py:1310: FutureWarning: The behavior of DataFrame concatenation with empty or all-NA entries is deprecated. In a future version, this will no longer exclude empty or all-NA columns when determining the result dtypes. To retain the old behavior, exclude the relevant entries before the concat operation.
+  inferencias = pd.concat([_conf[_at], _bt.reindex(columns=_conf.columns)], ignore_index=True)
+Base: 4,074,188 documentos em 1,955,474 linhas (428 grupos dos demais BT), receita (soma das colunas) 677.46 MR$, total_fat 795.60 MR$ (informativo) (3 s)
+Combinacoes de codigo sem de-para (vao para CHAVE SEM TARIFA): nenhuma
+Vigencias: ['2021', '2022', '2022_extraordinaria', '2023', '2024', '2025', '2026_reajuste', '2026_recalculo']
+vigencia proporcional: 2026_reajuste 25/31 + 2026_recalculo 6/31
+vigencia proporcional: 2026_reajuste 15/30 + 2026_recalculo 15/30
+vigencia proporcional: 2026_reajuste 10/30 + 2026_recalculo 20/30
+vigencia proporcional: 2026_reajuste 12/30 + 2026_recalculo 18/30
+vigencia proporcional: 2026_reajuste 7/30 + 2026_recalculo 23/30
+vigencia proporcional: 2026_reajuste 8/30 + 2026_recalculo 22/30
+vigencia proporcional: 2026_reajuste 2/30 + 2026_recalculo 28/30
+vigencia proporcional: 2026_reajuste 6/30 + 2026_recalculo 24/30
+vigencia proporcional: 2026_reajuste 21/30 + 2026_recalculo 9/30
+vigencia proporcional: 2026_reajuste 13/30 + 2026_recalculo 17/30
+vigencia proporcional: 2026_reajuste 22/30 + 2026_recalculo 8/30
+vigencia proporcional: 2026_reajuste 20/30 + 2026_recalculo 10/30
+vigencia proporcional: 2026_reajuste 18/30 + 2026_recalculo 12/30
+vigencia proporcional: 2026_reajuste 9/30 + 2026_recalculo 21/30
+vigencia proporcional: 2026_reajuste 16/30 + 2026_recalculo 14/30
+vigencia proporcional: 2026_reajuste 3/30 + 2026_recalculo 27/30
+vigencia proporcional: 2026_reajuste 1/30 + 2026_recalculo 29/30
+vigencia proporcional: 2026_reajuste 5/30 + 2026_recalculo 25/30
+vigencia proporcional: 2026_reajuste 23/30 + 2026_recalculo 7/30
+vigencia proporcional: 2026_reajuste 14/30 + 2026_recalculo 16/30
+vigencia proporcional: 2026_reajuste 17/30 + 2026_recalculo 13/30
+vigencia proporcional: 2026_reajuste 11/30 + 2026_recalculo 19/30
+vigencia proporcional: 2026_reajuste 4/30 + 2026_recalculo 26/30
+Valorizacao: 3,215,297 linhas (291 s)
+Abertura por item: 4,206 linhas | 2a passada liquida 0.67 MR$ | residuo nao ajustavel -0.00 MR$
+1. bloco 2 x receita, grupo a grupo.......... diferenca maxima R$ 0.000000
+2. TA = BE + CVA + FIN no bloco 2............ diferenca maxima R$ 0.000000
+3. tarifavel + nao tarifavel x receita base.. diferenca maxima R$ 0.000000
+4. regulacao x componentes................... diferenca maxima R$ 0.000000
+5. regulacao MR x TA do bloco 2.............. diferenca maxima R$ 0.000000
+
+TODAS AS CONFERENCIAS OK
+Receita da base - soma das colunas (MR$)            677.464
+Total faturado - total_fat, informativo (MR$)       795.599
+Receita nao tarifavel (MR$)                         182.717
+Receita tarifavel (MR$)                             494.748
+Energia faturada (MWh)                           848898.791
+Consumo minimo inferido (MWh)                     58292.840
+Bloco 1 TA (MR$)                                    563.085
+Ajuste Tarifa Social (MR$)                          -62.036
+Ajuste irrigacao e aquicultura (MR$)                 -6.969
+2a passada liquida (MR$)                              0.668
+Residuo nao ajustavel (MR$)                          -0.000
+Bloco 2 TA (MR$)                                    494.748
+Bloco 2 BE (MR$)                                    535.366
+Bloco 2 CVA (MR$)                                    22.983
+Bloco 2 FIN (MR$)                                   -63.602
+                                                        Linhas  Documentos  Receita tarifável (MR$)  Receita em módulo (MR$)  Diferença líquida (MR$)  Diferença em módulo (MR$)
+Motivo                                                                                                                                                                          
+BAIXA RENDA ANTIGA (CASCATA NAO MODELADA)                 23.0        23.0                    0.001                    0.001                   -0.003                      0.003
+CHAVE SEM TARIFA                                          15.0        17.0                    0.004                    0.004                    0.003                      0.003
+GD0: RECEITA ACIMA DA ENERGIA (NENHUMA REGRA EXPLICA)    459.0       459.0                    0.162                    0.163                    0.047                      0.047
+GD0: TARIFA FORA DA FAIXA (NENHUMA REGRA EXPLICA)      14201.0     14201.0                    3.462                    3.463                   -0.148                      1.657
+RECEITA SEM QUANTIDADE                                     3.0         3.0                    0.015                    0.015                    0.015                      0.015
+TARIFA APLICADA FORA DA FAIXA DA CHAVE                  1891.0      2035.0                    1.392                    1.392                   -0.404                      0.610
+TOTAL_FAT ZERO COM RECEITA                                20.0        20.0                    0.062                    0.062                    0.022                      0.022
+VIGENCIA NAO IDENTIFICADA (DEFAULT)                     7030.0      7030.0                   -0.302                    2.082                    0.122                      1.080
+Total                                                  23642.0     23788.0                    4.797                    7.182                   -0.346                      3.437
+                                                                                                    Tipo  Linhas  Documentos  Receita tarifável (MR$)  Receita em módulo (MR$)  Diferença líquida (MR$)  Diferença em módulo (MR$)
+Inferência                                                                                                                                                                                                                        
+Consumo minimo inferido                                                             Regra de faturamento   11245       11245                    0.536                    0.536                    0.003                      0.004
+Demanda faturada pela tarifa de geracao (cadastro em outra chave)                            A confirmar     565         565                    4.448                    5.590                    0.004                      0.006
+Energia compensada da GD II inferida pela receita (ate a energia injetada pela UC)  Regra de faturamento   50410       50410                    4.230                    4.230                   -0.012                      0.013
+Energia compensada da GD II inferida pela receita (creditos de outra UC)                     A confirmar   57843       57843                   11.563                   11.563                   -0.025                      0.026
+GD classificado pela receita                                                        Regra de faturamento  197936      197936                   29.396                   29.396                    0.067                      0.069
+GD classificado pela receita em classe diferente da base                                     A confirmar   98601       98601                   16.748                   16.748                    0.004                      0.006
+Tarifa Social faturada como Desconto Social                                                  A confirmar  119883      119883                    9.905                   10.002                    0.015                      0.020
+Tarifa Social sem faixa gratuita                                                    Regra de faturamento    1814        1814                    0.191                    1.810                   -0.011                      0.018
+Vigencia do refaturamento identificada pela tarifa                                  Regra de faturamento   36325       36325                  -12.301                   23.516                   -0.028                      0.092
+Conferencia com o Informe de Gestao (Informe de Gestão 2026 (Enel Distribuição CE)_202609.xlsb):
+             Classe                   Grandeza   Informe     P x Q  Na comparação  Diferença  Diferença (%)
+        Residencial              Energia (MWh) 532502.70 532525.46           True      22.76         0.0000
+         Industrial              Energia (MWh)  17603.66  17651.84           True      48.18         0.0027
+          Comercial              Energia (MWh)  84029.72  83993.32           True     -36.40        -0.0004
+              Rural              Energia (MWh)  89380.98  89409.96           True      28.98         0.0003
+      Poder Público              Energia (MWh)  64872.64  61667.55           True   -3205.08        -0.0494
+ Iluminação Pública              Energia (MWh)  48428.43  48438.60           True      10.17         0.0002
+    Serviço Público              Energia (MWh)  10109.03  13296.93           True    3187.90         0.3154
+    Consumo Próprio              Energia (MWh)   1925.13   1915.11           True     -10.02        -0.0052
+Uso da Distribuição              Energia (MWh)   1045.86      0.00          False   -1045.86        -1.0000
+   Total comparável              Energia (MWh) 848852.29 848898.79           True      46.50         0.0001
+        Residencial Receita com tributos (MR$)    415.97    416.70           True       0.73         0.0018
+         Industrial Receita com tributos (MR$)     18.20     17.88           True      -0.32        -0.0175
+          Comercial Receita com tributos (MR$)     91.35     95.84           True       4.49         0.0491
+              Rural Receita com tributos (MR$)     57.21     55.19           True      -2.02        -0.0353
+      Poder Público Receita com tributos (MR$)     53.53     51.76           True      -1.78        -0.0332
+ Iluminação Pública Receita com tributos (MR$)     26.31     26.74           True       0.44         0.0166
+    Serviço Público Receita com tributos (MR$)      8.79     11.58           True       2.79         0.3176
+    Consumo Próprio Receita com tributos (MR$)      0.00      1.78          False       1.78            NaN
+Uso da Distribuição Receita com tributos (MR$)      0.08      0.00          False      -0.08        -1.0000
+   Total comparável Receita com tributos (MR$)    671.36    675.68           True       4.33         0.0064
+Informe de Gestao: OK (energia +0.01%, receita +0.64%)
+
+gravado: C:\python_projects\claude\p_x_q\CE_RJ\FAT\1-Entrega\parquet\CE_2026-09 (cativo_componentes, cativo_componentes_be, cativo_familias, cativo_nao_tarifaveis, cativo_regulacao, cativo_regulacao_mr, cativo_conferencia_informe, cativo_controle)
+gravado: C:\python_projects\claude\p_x_q\CE_RJ\FAT\2-Checks\lista_excecoes\excecoes_cativo_CE_2026-09.xlsx
+gravado: C:\python_projects\claude\p_x_q\CE_RJ\FAT\2-Checks\lista_excecoes\inferencias_cativo_CE_2026-09.parquet (219,844 documentos de BT com inferencia a confirmar)
+CE 2026-09: livres e cativos completos, conferencias OK
+                                                                        Item  Livres (MR$)  Cativos (MR$)  Total (MR$)  Livres (% de (a))  Cativos (% de (a))  Total (% de (a))
+                                       (a) Receita faturada (base tarifável)       65.6971       494.7476     560.4447             1.0000              1.0000            1.0000
+                                                  (b) Bloco 1 (tarifa cheia)       88.1480       563.0848     651.2328             1.3417              1.1381            1.1620
+                                         (c) Diferença a explicar, (b) − (a)       22.4509        68.3372      90.7881             0.3417              0.1381            0.1620
+                                          (d) Tarifa Social (faixa gratuita)        0.0000       -62.0361     -62.0361             0.0000             -0.1254           -0.1107
+                            (d') Irrigação e aquicultura (horário reservado)        0.0000        -6.9694      -6.9694             0.0000             -0.0141           -0.0124
+                                                             (e) Isenção APE        0.0000         0.0000       0.0000             0.0000              0.0000            0.0000
+                                          (f) Fonte incentivada (1ª passada)      -22.4786         0.0000     -22.4786            -0.3422              0.0000           -0.0401
+                                                     (g) 2ª passada, líquida        0.0277         0.6683       0.6960             0.0004              0.0014            0.0012
+                                              (h) Resíduo sem item tarifário        0.0000        -0.0000       0.0000             0.0000             -0.0000            0.0000
+                                                       (i) 2ª passada, bruta        0.1265         3.2296       3.3562             0.0019              0.0065            0.0060
+Não tarifáveis (ICMS, PIS, COFINS, bandeira, ultrapassagem, energia reativa)       27.7444       182.7166     210.4610                NaN                 NaN               NaN
+                                          Receita da base (soma das colunas)       93.4415       677.4643     770.9058                NaN                 NaN               NaN
+gravado: C:\python_projects\claude\p_x_q\CE_RJ\FAT\1-Entrega\pxq\pxq_CE_2026-09.xlsx
+gravado: C:\python_projects\claude\p_x_q\CE_RJ\FAT\1-Entrega\pxq_regulacao\PxQ_regulacao_CE_2026-09.xlsx
+gravado: C:\python_projects\claude\p_x_q\CE_RJ\FAT\1-Entrega\receita_faturada\receita_faturada_CE_2026-09.xlsx
+layout: 65 linhas (FAT 788.20 | REFAT -17.30 | CNR 0.00 MR$) | gravado 770.91 MR$ | fora 0.00 MR$ | diferenca R$ 0.00 | Outros: diferenca R$ -0.00

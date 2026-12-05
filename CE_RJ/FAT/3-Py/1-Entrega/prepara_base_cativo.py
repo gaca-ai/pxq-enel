@@ -26,8 +26,11 @@
 # Converter em notebook, se necessario: `jupytext --to ipynb prepara_base_cativo.py`.
 
 # %% Parametros
+import io
 import os
+import re
 import time
+import zipfile
 from pathlib import Path
 
 import numpy as np
@@ -41,9 +44,10 @@ REF = os.environ.get("PXQ_REF", "2026-10")        # accounting month (AAAA-MM)
 
 FAT = ROOT / "CE_RJ" / "FAT"
 DIR_CAT = FAT / "src" / "CAT"
-# original base: "<UF>_FAT_Cativo_<AAAA>.<MM>.csv"; without it, the zip delivered by IT
-# ("bt_br<uf>_zisu_t_samp_m_dt_*.zip", one csv inside), the most recent one
-ARQ_BASE_CSV = DIR_CAT / f"{UF}_FAT_Cativo_{REF[:4]}.{REF[5:]}.csv"
+# original base (csv, or a zip with one csv inside), whatever the name pattern of the delivery: a file with the
+# distributor (CE or RJ as a separate token) and the month (AAAAMM, AAAA.MM or AAAA-MM) in the name, e.g.
+# "RJ_FAT_Cativo_2026.10.csv" or "RJ_202608_SAMP_M_DT_Redsfhit.zip"; without one, the most recent IT zip
+# "bt_br<uf>_zisu_t_samp_m_dt_*.zip" (no month in the name). The month is always checked against data_yyyymm
 PADRAO_ZIP = f"bt_br{UF.lower()}_zisu_t_samp_m_dt_*.zip"
 ARQ_DOC = DIR_CAT / f"{UF}_cativo_{REF}_documento.parquet"
 ARQ_AGR = DIR_CAT / f"{UF}_cativo_{REF}_demais_bt_agrupado.parquet"
@@ -69,13 +73,35 @@ CHAVES_AGRUPADO = ["data_yyyymm", "tipo_arquivo", "classe_consumo", "modal_tarif
 
 
 def arquivo_base():
-    """Original base of the month: the csv, or the most recent IT zip."""
-    if ARQ_BASE_CSV.exists():
-        return ARQ_BASE_CSV
+    """Original base of the month: a csv / zip with distributor and month in the name, or the most recent IT zip."""
+    mes = re.compile(rf"{REF[:4]}[.\-]?{REF[5:]}(?!\d)")
+    uf = re.compile(rf"(?<![A-Z]){UF}(?![A-Z])")
+    nomeados = [a for a in DIR_CAT.iterdir() if a.suffix.lower() in (".csv", ".zip")
+                and uf.search(a.name.upper()) and mes.search(a.name)]
+    if nomeados:
+        if len(nomeados) > 1:
+            print(f"ATENCAO: {len(nomeados)} bases de {UF} {REF}: {[a.name for a in nomeados]}; usada a mais recente")
+        return max(nomeados, key=lambda a: a.stat().st_mtime)
     zips = sorted(DIR_CAT.glob(PADRAO_ZIP), key=lambda a: a.stat().st_mtime)
     if not zips:
-        raise FileNotFoundError(f"base dos cativos nao encontrada: {ARQ_BASE_CSV.name} nem {PADRAO_ZIP} em {DIR_CAT}")
+        raise FileNotFoundError(f"base dos cativos de {UF} {REF} nao encontrada em {DIR_CAT}")
     return zips[-1]
+
+
+def separador_decimal(arq):
+    """Decimal mark of the numbers in the file ("," or "."): extractions come both ways."""
+    if arq.suffix.lower() == ".zip":
+        with zipfile.ZipFile(arq) as z, z.open(z.namelist()[0]) as f:
+            amostra = io.TextIOWrapper(f, encoding="utf-8", errors="ignore").read(200_000)
+    else:
+        with open(arq, encoding="utf-8", errors="ignore") as f:
+            amostra = f.read(200_000)
+    campos = [c for linha in amostra.splitlines()[1:-1] for c in linha.split(";") if not c.startswith('"')]
+    virgula = sum(bool(re.fullmatch(r"-?\d+,\d+", c)) for c in campos)
+    ponto = sum(bool(re.fullmatch(r"-?\d+\.\d+", c)) for c in campos)
+    if virgula == ponto == 0:
+        raise ValueError(f"{arq.name}: separador decimal nao identificado")
+    return "," if virgula > ponto else "."
 
 
 def subconjunto(ch):
@@ -91,9 +117,10 @@ def subconjunto(ch):
 # %% Leitura em blocos: documento a documento gravado direto; demais BT somado bloco a bloco
 t0 = time.time()
 arq = arquivo_base()
-print(f"base: {arq.name}")
+DECIMAL = separador_decimal(arq)
+print(f"base: {arq.name} (decimal '{DECIMAL}')")
 escritor_doc, partes_agr, resumo = None, [], []
-for ch in pd.read_csv(arq, sep=";", decimal=",", thousands=".", dtype={c: str for c in TEXTO}, chunksize=CHUNK):
+for ch in pd.read_csv(arq, sep=";", decimal=DECIMAL, thousands="." if DECIMAL == "," else None, dtype={c: str for c in TEXTO}, chunksize=CHUNK):
     # codes come with leading zeros in some extractions ("01") and without in others ("1"): file type
     # always with two digits, the other codes without leading zeros
     ch["tipo_arquivo"] = ch["tipo_arquivo"].str.strip().str.zfill(2)

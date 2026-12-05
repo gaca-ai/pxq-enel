@@ -77,6 +77,18 @@ CATALOGO = {
         "Conta de GD cobrada pela regra de uma classe (GD I, II ou III) diferente da informada no tipo de arquivo, ou "
         "de arquivo de GD sem classe.",
         "Só a regra da outra classe explica a receita, a 1%."),
+    "Energia compensada da GD II inferida pela receita (ate a energia injetada pela UC)": (
+        "Cativos", REGRA,
+        "Conta de GD II com a energia compensada (créditos da própria UC) fora da base: a receita traz o encargo da "
+        "GD II sobre ela, a base só a energia consumida acima dos créditos.",
+        "Nenhuma regra explica e a receita fica acima da energia da base; energia compensada = excesso ÷ encargo da "
+        "GD II, até a energia injetada no mês pela própria UC. Regra conferida em 12 faturas do CE (out/2026)."),
+    "Energia compensada da GD II inferida pela receita (creditos de outra UC)": (
+        "Cativos", CONFIRMAR,
+        "Conta de GD II com créditos de outra UC (ou do saldo) fora da base: a receita traz o encargo da GD II sobre a "
+        "energia compensada, que a base não informa.",
+        "Como a anterior, mas sem campo na base que limite a energia compensada; a receita é explicada por "
+        "construção. Confirmar com a quantidade compensada da fatura."),
     "Demanda faturada pela tarifa de geracao (cadastro em outra chave)": (
         "Cativos", CONFIRMAR,
         "Cliente cadastrado numa chave de consumo (ex.: A4 Verde) com a demanda cobrada pela tarifa de geração (TUSDg) "

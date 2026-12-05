@@ -39,22 +39,42 @@ TE das permissionárias trazem só a receita, sem tributos.
 | `DEFASAGEM_SD_MESES` | O SD fatura em M o consumo de M−1: tarifa do mês de consumo (1) |
 | `DIR_TE_PERM`, `PADRAO_TE_PERM` | Pasta e nome do arquivo da TE das permissionárias (`<AAAAMM>_TE_<UF>_permissionarias*.xlsx`) |
 
-Os caminhos seguem o nome padrão de cada arquivo: base `src/LV/<MM>.<AAAA>_SAMP_<UF> LV.XLSX`, Informe de
+Os caminhos seguem o nome padrão de cada arquivo: base padronizada `src/LV/padronizado/LV_<UF>_<AAAA-MM>.parquet`
+(Passo 1), Informe de
 Gestão em `2-Checks/Informe_Gestao` (localizado por `3-Py/lib/informe_gestao.py`, que reconhece os nomes do CE e do
 RJ), tarifas em `common/tbl/tarifas/tarifa_long.csv`.
 
 ## Passo 1 — Ler a base e conferir o recebimento
 
+**Padronização das entregas (`3-Py/1-Entrega/prepara_base_livres.py`, antes do notebook).** A base SAMP LV chega
+em formatos diferentes: um arquivo por mês (`<MM>.<AAAA>_SAMP_<UF> LV.XLSX`) ou vários meses num arquivo, uma aba
+por mês (`<UF> LV jan26 a set26.xlsx`, abas `<mmm><aa>`). O script lê todos os arquivos de `src/LV` e grava uma
+base por distribuidora e mês (`src/LV/padronizado/LV_<UF>_<AAAA-MM>.parquet`):
+
+- distribuidora pelo nome do arquivo (`CE` ou `RJ`); mês pelo nome da aba ou, no arquivo de uma aba, pelo nome do
+  arquivo;
+- nomes das colunas no layout: sem o prefixo `ZISU_T_SAMP_M_LV-` e com os nomes técnicos do SAP trocados
+  (`OPBEL` → `Nº doc.`, `VKONT` → `Cta.contrato`, `TARIFTYP` → `Ctg.tar.`, `TEMP_AREA` → `ZnTemp.` etc.; `[RJ]`
+  jul/2026); colunas fora do layout descartadas e informadas (`[CE]` fev e ago/2026: colunas `Moeda`, uma com
+  fórmula); falta de coluna do layout interrompe a aba;
+- a aba só vale se o mês da maioria das datas dos documentos for o mês da aba (`[CE]` a aba `mar26` traz os
+  documentos de fev/2026 e foi descartada, P29);
+- o mesmo mês em duas entregas: vale o arquivo mais recente, com aviso. Resumo em
+  `src/LV/padronizado/preparacao_resumo.csv`.
+
+Na leitura (e já na padronização):
+
 - Só entram as linhas com número de documento (`Nº doc.`); linhas de totalização ou de conferência
   escritas na planilha ficam de fora (`[CE]` out/2026: 8 linhas de notas e totais no fim do arquivo).
 - `Nº doc.`, `Código Arquivo` e `Cta.contrato` podem vir como texto (`[RJ]`, `05`) ou como número (`[CE]`, `5`):
   são lidos como texto, e o `Código Arquivo` recebe o zero à esquerda.
-- Cada linha guarda o número da linha no Excel, para rastrear qualquer valor até a origem.
+- Cada linha guarda o número da linha no Excel e o arquivo / aba de origem, para rastrear qualquer valor.
 - O tipo de faturamento vem do `Código Arquivo`: 05 = faturamento (FAT), 06 = refaturamento (REFAT).
   Código fora desse de-para interrompe o processamento.
 - **TE das permissionárias fora da base.** Documentos de outras distribuidoras (subclasse `REVENDA`) com
   receita de energia e sem energia nem demanda são a TE da energia comprada pelas permissionárias
-  (confirmado pelo faturamento em 30/11/2026). Saem da base dos livres na leitura; a lista é impressa.
+  (confirmado pelo faturamento em 30/11/2026). Só a receita de energia sai da base na leitura (vem do arquivo da TE); os tributos e a bandeira desses
+  documentos ficam na base como não tarifáveis (03/12/2026). A lista é impressa.
 - **Arquivo da TE das permissionárias.** Cada documento do arquivo do mês vira um documento no formato da base
   SAMP LV (`Source` = SD), com a conta contrato do documento retirado da base e a energia em
   `CONS_TE_SUPRIMENTO`. A tarifa é a do mês de consumo (coluna "Válido desde"). `[RJ]` A TE é faturada na conta
@@ -141,12 +161,19 @@ Fonte: `common/tbl/tarifas/tarifa_long.csv`, gerada por `common/3-Py/extrai_pcat
 distribuidora, vigência, camada e chave). O posto do PCAT, escrito por extenso, é convertido para o código da
 chave (E/D + P, FP, INT).
 
-**Tarifa do mês.** A base não traz data de leitura nem mês de referência de cada documento. Todas as linhas
-usam a tarifa do mês contábil: as vigências que tocam o mês são ponderadas pelos dias do mês em cada uma.
-Como a ponderação é linear, TA = BE + CVA + FIN continua exata. O SD e a TE das permissionárias usam a
-mesma regra no mês de consumo: o SD pelo parâmetro `DEFASAGEM_SD_MESES` (`[RJ]` abr/2026 foi faturado com
-54,8% da tarifa de 2026, o peso de mar/2026; com a defasagem, jan a out/2026 batem com a tarifa), a TE pela
-data do próprio arquivo. Na tabela de tarifas do notebook, essas chaves levam o mês como prefixo
+**Tarifa do mês.** A base não traz data de leitura nem mês de referência de cada documento. O AT é lido nos
+primeiros dias do mês: a conta do mês M é o consumo do mês civil M−1, e a tarifa pondera as vigências pelos dias
+de M−1 (`DEFASAGEM_LV_MESES`; decisão de 03/12/2026, que substitui a tarifa do mês contábil). A regra foi
+conferida pela tarifa aplicada na energia fora ponta, que não tem desconto de fonte incentivada: `[RJ]` abr/2026,
+17/31 = 0,548 na tarifa nova em 98,7% dos documentos, qualquer que seja a data do documento (mar/2026: 0); `[CE]`
+mai/2026, 9/30 = 0,30 em 100% dos documentos (abr/2026: 0). Comparada com a regra antiga e com duas alternativas
+(régua por subgrupo, regra de SP de 01/10/2026; ciclo de 30 dias até a data do documento), é a que deixa a menor
+2ª passada nos meses de reajuste (`2-Checks/proporcional/comparacao_2a_passada.csv`; `[RJ]` abr/2026: 9,89 MR$ pela
+regra antiga, 0,20 pela nova). Como a ponderação é linear, TA = BE + CVA + FIN continua exata. O SD usa a mesma
+regra (`DEFASAGEM_SD_MESES`; `[RJ]` abr/2026 foi faturado com 54,8% da tarifa de 2026, o peso de mar/2026); a TE
+das permissionárias, a data do próprio arquivo. A classificação APE / fonte incentivada (Passo 4c) compara a
+tarifa cobrada com a tarifa do mês de consumo de cada conta; pela tarifa do mês contábil, no mês de reajuste,
+quase todas as contas pareciam ter desconto. Na tabela de tarifas do notebook, essas chaves levam o mês como prefixo
 (`AAAA-MM|chave`); a coluna `Chave` da saída continua sem prefixo.
 
 ### A tabela de tarifas comum
@@ -368,6 +395,18 @@ inteiro. Regras já definidas:
   receita da base é a soma das colunas; o `total_fat` não entra (02/12/2026). O que ele traz além das colunas
   (CIP, parcelamentos, juros, multas, serviços?) só será conhecido com as faturas (P16).
 - O não explicado fica como está até a área concluir os ajustes nas bases (30/11/2026).
+- Preparação da base (`prepara_base_cativo.py`): localizada pela distribuidora e pelo mês no nome do arquivo, em
+  qualquer padrão (`<UF>_FAT_Cativo_<AAAA>.<MM>.csv`, `<UF>_<AAAAMM>_SAMP_M_DT_*.zip`), ou o zip mais recente da TI;
+  o separador decimal (vírgula ou ponto) é detectado no próprio arquivo; o mês é sempre conferido em `data_yyyymm`.
+- Tarifa proporcional (03/12/2026): no faturamento, as vigências são ponderadas pelos dias do ciclo de leitura
+  (REN 1.000, art. 173, § 2º). Grupo A: mês civil anterior ao mês contábil, como nos livres. BT: `DIAS_CICLO_BT` (30)
+  dias até a data do documento. Um ciclo com duas vigências vira uma vigência própria
+  (`2026_reajuste 24/30 + 2026_recalculo 6/30`), com as tarifas ponderadas pelos dias; no mês sem mudança de
+  vigência nada muda. Conferido pela tarifa implícita no `[CE]` em ago e set/2026 (recálculo de 26/08, TE do B1
+  cerca de −19%): A4 Verde fora ponta com o mesmo peso de agosto em todo documento de setembro; B1 com o peso da
+  tarifa nova crescendo com a data do documento, como o ciclo prevê. 2ª passada líquida dos cativos, `[CE]` ago e
+  set/2026: 9,81 e 23,85 MR$ pela vigência da data do documento (regra antiga); 5,97 e 9,24 pelo ciclo.
+  Refaturamento sem mudança (vigência identificada pela tarifa).
 - Chave pela tarifa (02/12/2026): demanda cadastrada numa chave de consumo (ex.: A4 Verde) e cobrada pela tarifa
   de demanda de geração (TUSDg) do mesmo subgrupo, a 1%, é valorizada pela chave de geração. A tarifa cobrada
   sai da receita ÷ demanda, documento a documento. É inferência a confirmar (erro de cadastro ou de cobrança):
