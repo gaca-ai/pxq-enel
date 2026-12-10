@@ -1,0 +1,257 @@
+﻿DISTRIBUIDORA;REH;DATA_REH;VIGENCIA_INICIO;VIGENCIA_FIM;ITEM;SERVICO;LIGACAO;VALOR_R
+CE;REH 3.445;2025-04-15;2025-04-22;2026-04-21;I;Vistoria de unidade consumidora;B_monofasico;9,77
+CE;REH 3.445;2025-04-15;2025-04-22;2026-04-21;I;Vistoria de unidade consumidora;B_bifasico;13,98
+CE;REH 3.445;2025-04-15;2025-04-22;2026-04-21;I;Vistoria de unidade consumidora;B_trifasico;27,97
+CE;REH 3.445;2025-04-15;2025-04-22;2026-04-21;I;Vistoria de unidade consumidora;A;83,99
+CE;REH 3.445;2025-04-15;2025-04-22;2026-04-21;II;Aferição de medidor;B_monofasico;12,59
+CE;REH 3.445;2025-04-15;2025-04-22;2026-04-21;II;Aferição de medidor;B_bifasico;20,98
+CE;REH 3.445;2025-04-15;2025-04-22;2026-04-21;II;Aferição de medidor;B_trifasico;27,97
+CE;REH 3.445;2025-04-15;2025-04-22;2026-04-21;II;Aferição de medidor;A;140,01
+CE;REH 3.445;2025-04-15;2025-04-22;2026-04-21;III;Verificação de nível de tensão;B_monofasico;12,59
+CE;REH 3.445;2025-04-15;2025-04-22;2026-04-21;III;Verificação de nível de tensão;B_bifasico;20,98
+CE;REH 3.445;2025-04-15;2025-04-22;2026-04-21;III;Verificação de nível de tensão;B_trifasico;25,19
+CE;REH 3.445;2025-04-15;2025-04-22;2026-04-21;III;Verificação de nível de tensão;A;140,01
+CE;REH 3.445;2025-04-15;2025-04-22;2026-04-21;IV;Religação normal;B_monofasico;11,16
+CE;REH 3.445;2025-04-15;2025-04-22;2026-04-21;IV;Religação normal;B_bifasico;15,37
+CE;REH 3.445;2025-04-15;2025-04-22;2026-04-21;IV;Religação normal;B_trifasico;46,16
+CE;REH 3.445;2025-04-15;2025-04-22;2026-04-21;IV;Religação normal;A;140,01
+CE;REH 3.445;2025-04-15;2025-04-22;2026-04-21;V;Religação de urgência;B_monofasico;55,98
+CE;REH 3.445;2025-04-15;2025-04-22;2026-04-21;V;Religação de urgência;B_bifasico;83,99
+CE;REH 3.445;2025-04-15;2025-04-22;2026-04-21;V;Religação de urgência;B_trifasico;140,01
+CE;REH 3.445;2025-04-15;2025-04-22;2026-04-21;V;Religação de urgência;A;280,03
+CE;REH 3.445;2025-04-15;2025-04-22;2026-04-21;VI;Segunda via de fatura;B_monofasico;4,17
+CE;REH 3.445;2025-04-15;2025-04-22;2026-04-21;VI;Segunda via de fatura;B_bifasico;4,17
+CE;REH 3.445;2025-04-15;2025-04-22;2026-04-21;VI;Segunda via de fatura;B_trifasico;4,17
+CE;REH 3.445;2025-04-15;2025-04-22;2026-04-21;VI;Segunda via de fatura;A;8,38
+CE;REH 3.445;2025-04-15;2025-04-22;2026-04-21;VII;Segunda via declaração de quitação anual de débitos;B_monofasico;4,17
+CE;REH 3.445;2025-04-15;2025-04-22;2026-04-21;VII;Segunda via declaração de quitação anual de débitos;B_bifasico;4,17
+CE;REH 3.445;2025-04-15;2025-04-22;2026-04-21;VII;Segunda via declaração de quitação anual de débitos;B_trifasico;4,17
+CE;REH 3.445;2025-04-15;2025-04-22;2026-04-21;VII;Segunda via declaração de quitação anual de débitos;A;8,38
+CE;REH 3.445;2025-04-15;2025-04-22;2026-04-21;VIII;Disponibilização dados de medição (memória de massa);B_monofasico;9,77
+CE;REH 3.445;2025-04-15;2025-04-22;2026-04-21;VIII;Disponibilização dados de medição (memória de massa);B_bifasico;13,98
+CE;REH 3.445;2025-04-15;2025-04-22;2026-04-21;VIII;Disponibilização dados de medição (memória de massa);B_trifasico;27,97
+CE;REH 3.445;2025-04-15;2025-04-22;2026-04-21;VIII;Disponibilização dados de medição (memória de massa);A;83,99
+CE;REH 3.445;2025-04-15;2025-04-22;2026-04-21;IX;Desligamento programado;B_monofasico;55,98
+CE;REH 3.445;2025-04-15;2025-04-22;2026-04-21;IX;Desligamento programado;B_bifasico;83,99
+CE;REH 3.445;2025-04-15;2025-04-22;2026-04-21;IX;Desligamento programado;B_trifasico;140,01
+CE;REH 3.445;2025-04-15;2025-04-22;2026-04-21;IX;Desligamento programado;A;280,03
+CE;REH 3.445;2025-04-15;2025-04-22;2026-04-21;X;Religação programada;B_monofasico;55,98
+CE;REH 3.445;2025-04-15;2025-04-22;2026-04-21;X;Religação programada;B_bifasico;83,99
+CE;REH 3.445;2025-04-15;2025-04-22;2026-04-21;X;Religação programada;B_trifasico;140,01
+CE;REH 3.445;2025-04-15;2025-04-22;2026-04-21;X;Religação programada;A;280,03
+CE;REH 3.445;2025-04-15;2025-04-22;2026-04-21;XI;Fornecimento pulsos potência e sincronismo;B_monofasico;9,77
+CE;REH 3.445;2025-04-15;2025-04-22;2026-04-21;XI;Fornecimento pulsos potência e sincronismo;B_bifasico;13,98
+CE;REH 3.445;2025-04-15;2025-04-22;2026-04-21;XI;Fornecimento pulsos potência e sincronismo;B_trifasico;27,97
+CE;REH 3.445;2025-04-15;2025-04-22;2026-04-21;XI;Fornecimento pulsos potência e sincronismo;A;83,99
+CE;REH 3.445;2025-04-15;2025-04-22;2026-04-21;XII;Comissionamento de obra;B_monofasico;29,31
+CE;REH 3.445;2025-04-15;2025-04-22;2026-04-21;XII;Comissionamento de obra;B_bifasico;41,95
+CE;REH 3.445;2025-04-15;2025-04-22;2026-04-21;XII;Comissionamento de obra;B_trifasico;83,90
+CE;REH 3.445;2025-04-15;2025-04-22;2026-04-21;XII;Comissionamento de obra;A;251,97
+CE;REH 3.445;2025-04-15;2025-04-22;2026-04-21;XIII;Deslocamento ou Remoção de poste;B_monofasico;
+CE;REH 3.445;2025-04-15;2025-04-22;2026-04-21;XIII;Deslocamento ou Remoção de poste;B_bifasico;
+CE;REH 3.445;2025-04-15;2025-04-22;2026-04-21;XIII;Deslocamento ou Remoção de poste;B_trifasico;
+CE;REH 3.445;2025-04-15;2025-04-22;2026-04-21;XIII;Deslocamento ou Remoção de poste;A;
+CE;REH 3.445;2025-04-15;2025-04-22;2026-04-21;XIV;Deslocamento ou Remoção de rede;B_monofasico;
+CE;REH 3.445;2025-04-15;2025-04-22;2026-04-21;XIV;Deslocamento ou Remoção de rede;B_bifasico;
+CE;REH 3.445;2025-04-15;2025-04-22;2026-04-21;XIV;Deslocamento ou Remoção de rede;B_trifasico;
+CE;REH 3.445;2025-04-15;2025-04-22;2026-04-21;XIV;Deslocamento ou Remoção de rede;A;
+CE;REH 3.445;2025-04-15;2025-04-22;2026-04-21;XV;Visita técnica;B_monofasico;9,77
+CE;REH 3.445;2025-04-15;2025-04-22;2026-04-21;XV;Visita técnica;B_bifasico;13,98
+CE;REH 3.445;2025-04-15;2025-04-22;2026-04-21;XV;Visita técnica;B_trifasico;27,97
+CE;REH 3.445;2025-04-15;2025-04-22;2026-04-21;XV;Visita técnica;A;83,99
+CE;REH 3.445;2025-04-15;2025-04-22;2026-04-21;XVI;Custo administrativo de inspeção;B_monofasico;166,07
+CE;REH 3.445;2025-04-15;2025-04-22;2026-04-21;XVI;Custo administrativo de inspeção;B_bifasico;249,18
+CE;REH 3.445;2025-04-15;2025-04-22;2026-04-21;XVI;Custo administrativo de inspeção;B_trifasico;415,38
+CE;REH 3.445;2025-04-15;2025-04-22;2026-04-21;XVI;Custo administrativo de inspeção;A;5538,44
+CE;REH 3.574;2026-04-22;2026-04-22;;I;Vistoria de unidade consumidora;B_monofasico;10,14
+CE;REH 3.574;2026-04-22;2026-04-22;;I;Vistoria de unidade consumidora;B_bifasico;14,51
+CE;REH 3.574;2026-04-22;2026-04-22;;I;Vistoria de unidade consumidora;B_trifasico;29,02
+CE;REH 3.574;2026-04-22;2026-04-22;;I;Vistoria de unidade consumidora;A;87,15
+CE;REH 3.574;2026-04-22;2026-04-22;;II;Aferição de medidor;B_monofasico;13,07
+CE;REH 3.574;2026-04-22;2026-04-22;;II;Aferição de medidor;B_bifasico;21,76
+CE;REH 3.574;2026-04-22;2026-04-22;;II;Aferição de medidor;B_trifasico;29,02
+CE;REH 3.574;2026-04-22;2026-04-22;;II;Aferição de medidor;A;145,28
+CE;REH 3.574;2026-04-22;2026-04-22;;III;Verificação de nível de tensão;B_monofasico;13,07
+CE;REH 3.574;2026-04-22;2026-04-22;;III;Verificação de nível de tensão;B_bifasico;21,76
+CE;REH 3.574;2026-04-22;2026-04-22;;III;Verificação de nível de tensão;B_trifasico;26,14
+CE;REH 3.574;2026-04-22;2026-04-22;;III;Verificação de nível de tensão;A;145,28
+CE;REH 3.574;2026-04-22;2026-04-22;;IV;Religação normal;B_monofasico;11,58
+CE;REH 3.574;2026-04-22;2026-04-22;;IV;Religação normal;B_bifasico;15,95
+CE;REH 3.574;2026-04-22;2026-04-22;;IV;Religação normal;B_trifasico;47,90
+CE;REH 3.574;2026-04-22;2026-04-22;;IV;Religação normal;A;145,28
+CE;REH 3.574;2026-04-22;2026-04-22;;V;Religação de urgência;B_monofasico;58,08
+CE;REH 3.574;2026-04-22;2026-04-22;;V;Religação de urgência;B_bifasico;87,15
+CE;REH 3.574;2026-04-22;2026-04-22;;V;Religação de urgência;B_trifasico;145,28
+CE;REH 3.574;2026-04-22;2026-04-22;;V;Religação de urgência;A;290,56
+CE;REH 3.574;2026-04-22;2026-04-22;;VI;Segunda via de fatura;B_monofasico;4,33
+CE;REH 3.574;2026-04-22;2026-04-22;;VI;Segunda via de fatura;B_bifasico;4,33
+CE;REH 3.574;2026-04-22;2026-04-22;;VI;Segunda via de fatura;B_trifasico;4,33
+CE;REH 3.574;2026-04-22;2026-04-22;;VI;Segunda via de fatura;A;8,70
+CE;REH 3.574;2026-04-22;2026-04-22;;VII;Segunda via declaração de quitação anual de débitos;B_monofasico;4,33
+CE;REH 3.574;2026-04-22;2026-04-22;;VII;Segunda via declaração de quitação anual de débitos;B_bifasico;4,33
+CE;REH 3.574;2026-04-22;2026-04-22;;VII;Segunda via declaração de quitação anual de débitos;B_trifasico;4,33
+CE;REH 3.574;2026-04-22;2026-04-22;;VII;Segunda via declaração de quitação anual de débitos;A;8,70
+CE;REH 3.574;2026-04-22;2026-04-22;;VIII;Disponibilização dados de medição (memória de massa);B_monofasico;10,14
+CE;REH 3.574;2026-04-22;2026-04-22;;VIII;Disponibilização dados de medição (memória de massa);B_bifasico;14,51
+CE;REH 3.574;2026-04-22;2026-04-22;;VIII;Disponibilização dados de medição (memória de massa);B_trifasico;29,02
+CE;REH 3.574;2026-04-22;2026-04-22;;VIII;Disponibilização dados de medição (memória de massa);A;87,15
+CE;REH 3.574;2026-04-22;2026-04-22;;IX;Desligamento programado;B_monofasico;58,08
+CE;REH 3.574;2026-04-22;2026-04-22;;IX;Desligamento programado;B_bifasico;87,15
+CE;REH 3.574;2026-04-22;2026-04-22;;IX;Desligamento programado;B_trifasico;145,28
+CE;REH 3.574;2026-04-22;2026-04-22;;IX;Desligamento programado;A;290,56
+CE;REH 3.574;2026-04-22;2026-04-22;;X;Religação programada;B_monofasico;58,08
+CE;REH 3.574;2026-04-22;2026-04-22;;X;Religação programada;B_bifasico;87,15
+CE;REH 3.574;2026-04-22;2026-04-22;;X;Religação programada;B_trifasico;145,28
+CE;REH 3.574;2026-04-22;2026-04-22;;X;Religação programada;A;290,56
+CE;REH 3.574;2026-04-22;2026-04-22;;XI;Fornecimento pulsos potência e sincronismo;B_monofasico;10,14
+CE;REH 3.574;2026-04-22;2026-04-22;;XI;Fornecimento pulsos potência e sincronismo;B_bifasico;14,51
+CE;REH 3.574;2026-04-22;2026-04-22;;XI;Fornecimento pulsos potência e sincronismo;B_trifasico;29,02
+CE;REH 3.574;2026-04-22;2026-04-22;;XI;Fornecimento pulsos potência e sincronismo;A;87,15
+CE;REH 3.574;2026-04-22;2026-04-22;;XII;Comissionamento de obra;B_monofasico;30,42
+CE;REH 3.574;2026-04-22;2026-04-22;;XII;Comissionamento de obra;B_bifasico;43,53
+CE;REH 3.574;2026-04-22;2026-04-22;;XII;Comissionamento de obra;B_trifasico;87,06
+CE;REH 3.574;2026-04-22;2026-04-22;;XII;Comissionamento de obra;A;261,45
+CE;REH 3.574;2026-04-22;2026-04-22;;XIII;Deslocamento ou Remoção de poste;B_monofasico;
+CE;REH 3.574;2026-04-22;2026-04-22;;XIII;Deslocamento ou Remoção de poste;B_bifasico;
+CE;REH 3.574;2026-04-22;2026-04-22;;XIII;Deslocamento ou Remoção de poste;B_trifasico;
+CE;REH 3.574;2026-04-22;2026-04-22;;XIII;Deslocamento ou Remoção de poste;A;
+CE;REH 3.574;2026-04-22;2026-04-22;;XIV;Deslocamento ou Remoção de rede;B_monofasico;
+CE;REH 3.574;2026-04-22;2026-04-22;;XIV;Deslocamento ou Remoção de rede;B_bifasico;
+CE;REH 3.574;2026-04-22;2026-04-22;;XIV;Deslocamento ou Remoção de rede;B_trifasico;
+CE;REH 3.574;2026-04-22;2026-04-22;;XIV;Deslocamento ou Remoção de rede;A;
+CE;REH 3.574;2026-04-22;2026-04-22;;XV;Visita técnica;B_monofasico;10,14
+CE;REH 3.574;2026-04-22;2026-04-22;;XV;Visita técnica;B_bifasico;14,51
+CE;REH 3.574;2026-04-22;2026-04-22;;XV;Visita técnica;B_trifasico;29,02
+CE;REH 3.574;2026-04-22;2026-04-22;;XV;Visita técnica;A;87,15
+CE;REH 3.574;2026-04-22;2026-04-22;;XVI;Custo administrativo de inspeção;B_monofasico;172,32
+CE;REH 3.574;2026-04-22;2026-04-22;;XVI;Custo administrativo de inspeção;B_bifasico;258,55
+CE;REH 3.574;2026-04-22;2026-04-22;;XVI;Custo administrativo de inspeção;B_trifasico;431,01
+CE;REH 3.574;2026-04-22;2026-04-22;;XVI;Custo administrativo de inspeção;A;5746,76
+RJ;REH 3.435;2025-03-11;2025-03-15;2026-03-14;I;Vistoria de unidade consumidora;B_monofasico;9,72
+RJ;REH 3.435;2025-03-11;2025-03-15;2026-03-14;I;Vistoria de unidade consumidora;B_bifasico;13,91
+RJ;REH 3.435;2025-03-11;2025-03-15;2026-03-14;I;Vistoria de unidade consumidora;B_trifasico;27,82
+RJ;REH 3.435;2025-03-11;2025-03-15;2026-03-14;I;Vistoria de unidade consumidora;A;83,55
+RJ;REH 3.435;2025-03-11;2025-03-15;2026-03-14;II;Aferição de medidor;B_monofasico;12,53
+RJ;REH 3.435;2025-03-11;2025-03-15;2026-03-14;II;Aferição de medidor;B_bifasico;20,87
+RJ;REH 3.435;2025-03-11;2025-03-15;2026-03-14;II;Aferição de medidor;B_trifasico;27,82
+RJ;REH 3.435;2025-03-11;2025-03-15;2026-03-14;II;Aferição de medidor;A;139,28
+RJ;REH 3.435;2025-03-11;2025-03-15;2026-03-14;III;Verificação de nível de tensão;B_monofasico;12,53
+RJ;REH 3.435;2025-03-11;2025-03-15;2026-03-14;III;Verificação de nível de tensão;B_bifasico;20,87
+RJ;REH 3.435;2025-03-11;2025-03-15;2026-03-14;III;Verificação de nível de tensão;B_trifasico;25,06
+RJ;REH 3.435;2025-03-11;2025-03-15;2026-03-14;III;Verificação de nível de tensão;A;139,28
+RJ;REH 3.435;2025-03-11;2025-03-15;2026-03-14;IV;Religação normal;B_monofasico;11,10
+RJ;REH 3.435;2025-03-11;2025-03-15;2026-03-14;IV;Religação normal;B_bifasico;15,29
+RJ;REH 3.435;2025-03-11;2025-03-15;2026-03-14;IV;Religação normal;B_trifasico;45,92
+RJ;REH 3.435;2025-03-11;2025-03-15;2026-03-14;IV;Religação normal;A;139,28
+RJ;REH 3.435;2025-03-11;2025-03-15;2026-03-14;V;Religação de urgência;B_monofasico;55,68
+RJ;REH 3.435;2025-03-11;2025-03-15;2026-03-14;V;Religação de urgência;B_bifasico;83,55
+RJ;REH 3.435;2025-03-11;2025-03-15;2026-03-14;V;Religação de urgência;B_trifasico;139,28
+RJ;REH 3.435;2025-03-11;2025-03-15;2026-03-14;V;Religação de urgência;A;278,55
+RJ;REH 3.435;2025-03-11;2025-03-15;2026-03-14;VI;Segunda via de fatura;B_monofasico;4,15
+RJ;REH 3.435;2025-03-11;2025-03-15;2026-03-14;VI;Segunda via de fatura;B_bifasico;4,15
+RJ;REH 3.435;2025-03-11;2025-03-15;2026-03-14;VI;Segunda via de fatura;B_trifasico;4,15
+RJ;REH 3.435;2025-03-11;2025-03-15;2026-03-14;VI;Segunda via de fatura;A;8,34
+RJ;REH 3.435;2025-03-11;2025-03-15;2026-03-14;VII;Segunda via declaração de quitação anual de débitos;B_monofasico;4,15
+RJ;REH 3.435;2025-03-11;2025-03-15;2026-03-14;VII;Segunda via declaração de quitação anual de débitos;B_bifasico;4,15
+RJ;REH 3.435;2025-03-11;2025-03-15;2026-03-14;VII;Segunda via declaração de quitação anual de débitos;B_trifasico;4,15
+RJ;REH 3.435;2025-03-11;2025-03-15;2026-03-14;VII;Segunda via declaração de quitação anual de débitos;A;8,34
+RJ;REH 3.435;2025-03-11;2025-03-15;2026-03-14;VIII;Disponibilização dados de medição (memória de massa);B_monofasico;9,72
+RJ;REH 3.435;2025-03-11;2025-03-15;2026-03-14;VIII;Disponibilização dados de medição (memória de massa);B_bifasico;13,91
+RJ;REH 3.435;2025-03-11;2025-03-15;2026-03-14;VIII;Disponibilização dados de medição (memória de massa);B_trifasico;27,82
+RJ;REH 3.435;2025-03-11;2025-03-15;2026-03-14;VIII;Disponibilização dados de medição (memória de massa);A;83,55
+RJ;REH 3.435;2025-03-11;2025-03-15;2026-03-14;IX;Desligamento programado;B_monofasico;55,68
+RJ;REH 3.435;2025-03-11;2025-03-15;2026-03-14;IX;Desligamento programado;B_bifasico;83,55
+RJ;REH 3.435;2025-03-11;2025-03-15;2026-03-14;IX;Desligamento programado;B_trifasico;139,28
+RJ;REH 3.435;2025-03-11;2025-03-15;2026-03-14;IX;Desligamento programado;A;278,55
+RJ;REH 3.435;2025-03-11;2025-03-15;2026-03-14;X;Religação programada;B_monofasico;55,68
+RJ;REH 3.435;2025-03-11;2025-03-15;2026-03-14;X;Religação programada;B_bifasico;83,55
+RJ;REH 3.435;2025-03-11;2025-03-15;2026-03-14;X;Religação programada;B_trifasico;139,28
+RJ;REH 3.435;2025-03-11;2025-03-15;2026-03-14;X;Religação programada;A;278,55
+RJ;REH 3.435;2025-03-11;2025-03-15;2026-03-14;XI;Fornecimento pulsos potência e sincronismo;B_monofasico;9,72
+RJ;REH 3.435;2025-03-11;2025-03-15;2026-03-14;XI;Fornecimento pulsos potência e sincronismo;B_bifasico;13,91
+RJ;REH 3.435;2025-03-11;2025-03-15;2026-03-14;XI;Fornecimento pulsos potência e sincronismo;B_trifasico;27,82
+RJ;REH 3.435;2025-03-11;2025-03-15;2026-03-14;XI;Fornecimento pulsos potência e sincronismo;A;83,55
+RJ;REH 3.435;2025-03-11;2025-03-15;2026-03-14;XII;Comissionamento de obra;B_monofasico;29,16
+RJ;REH 3.435;2025-03-11;2025-03-15;2026-03-14;XII;Comissionamento de obra;B_bifasico;41,73
+RJ;REH 3.435;2025-03-11;2025-03-15;2026-03-14;XII;Comissionamento de obra;B_trifasico;83,46
+RJ;REH 3.435;2025-03-11;2025-03-15;2026-03-14;XII;Comissionamento de obra;A;250,65
+RJ;REH 3.435;2025-03-11;2025-03-15;2026-03-14;XIII;Deslocamento ou Remoção de poste;B_monofasico;
+RJ;REH 3.435;2025-03-11;2025-03-15;2026-03-14;XIII;Deslocamento ou Remoção de poste;B_bifasico;
+RJ;REH 3.435;2025-03-11;2025-03-15;2026-03-14;XIII;Deslocamento ou Remoção de poste;B_trifasico;
+RJ;REH 3.435;2025-03-11;2025-03-15;2026-03-14;XIII;Deslocamento ou Remoção de poste;A;
+RJ;REH 3.435;2025-03-11;2025-03-15;2026-03-14;XIV;Deslocamento ou Remoção de rede;B_monofasico;
+RJ;REH 3.435;2025-03-11;2025-03-15;2026-03-14;XIV;Deslocamento ou Remoção de rede;B_bifasico;
+RJ;REH 3.435;2025-03-11;2025-03-15;2026-03-14;XIV;Deslocamento ou Remoção de rede;B_trifasico;
+RJ;REH 3.435;2025-03-11;2025-03-15;2026-03-14;XIV;Deslocamento ou Remoção de rede;A;
+RJ;REH 3.435;2025-03-11;2025-03-15;2026-03-14;XV;Visita técnica;B_monofasico;9,72
+RJ;REH 3.435;2025-03-11;2025-03-15;2026-03-14;XV;Visita técnica;B_bifasico;13,91
+RJ;REH 3.435;2025-03-11;2025-03-15;2026-03-14;XV;Visita técnica;B_trifasico;27,82
+RJ;REH 3.435;2025-03-11;2025-03-15;2026-03-14;XV;Visita técnica;A;83,55
+RJ;REH 3.435;2025-03-11;2025-03-15;2026-03-14;XVI;Custo administrativo de inspeção;B_monofasico;164,29
+RJ;REH 3.435;2025-03-11;2025-03-15;2026-03-14;XVI;Custo administrativo de inspeção;B_bifasico;246,48
+RJ;REH 3.435;2025-03-11;2025-03-15;2026-03-14;XVI;Custo administrativo de inspeção;B_trifasico;410,91
+RJ;REH 3.435;2025-03-11;2025-03-15;2026-03-14;XVI;Custo administrativo de inspeção;A;5479,23
+RJ;REH 3.570;2026-03-10;2026-03-15;;I;Vistoria de unidade consumidora;B_monofasico;10,07
+RJ;REH 3.570;2026-03-10;2026-03-15;;I;Vistoria de unidade consumidora;B_bifasico;14,41
+RJ;REH 3.570;2026-03-10;2026-03-15;;I;Vistoria de unidade consumidora;B_trifasico;28,81
+RJ;REH 3.570;2026-03-10;2026-03-15;;I;Vistoria de unidade consumidora;A;86,53
+RJ;REH 3.570;2026-03-10;2026-03-15;;II;Aferição de medidor;B_monofasico;12,97
+RJ;REH 3.570;2026-03-10;2026-03-15;;II;Aferição de medidor;B_bifasico;21,61
+RJ;REH 3.570;2026-03-10;2026-03-15;;II;Aferição de medidor;B_trifasico;28,81
+RJ;REH 3.570;2026-03-10;2026-03-15;;II;Aferição de medidor;A;144,25
+RJ;REH 3.570;2026-03-10;2026-03-15;;III;Verificação de nível de tensão;B_monofasico;12,97
+RJ;REH 3.570;2026-03-10;2026-03-15;;III;Verificação de nível de tensão;B_bifasico;21,61
+RJ;REH 3.570;2026-03-10;2026-03-15;;III;Verificação de nível de tensão;B_trifasico;25,95
+RJ;REH 3.570;2026-03-10;2026-03-15;;III;Verificação de nível de tensão;A;144,25
+RJ;REH 3.570;2026-03-10;2026-03-15;;IV;Religação normal;B_monofasico;11,50
+RJ;REH 3.570;2026-03-10;2026-03-15;;IV;Religação normal;B_bifasico;15,84
+RJ;REH 3.570;2026-03-10;2026-03-15;;IV;Religação normal;B_trifasico;47,56
+RJ;REH 3.570;2026-03-10;2026-03-15;;IV;Religação normal;A;144,25
+RJ;REH 3.570;2026-03-10;2026-03-15;;V;Religação de urgência;B_monofasico;57,67
+RJ;REH 3.570;2026-03-10;2026-03-15;;V;Religação de urgência;B_bifasico;86,53
+RJ;REH 3.570;2026-03-10;2026-03-15;;V;Religação de urgência;B_trifasico;144,25
+RJ;REH 3.570;2026-03-10;2026-03-15;;V;Religação de urgência;A;288,49
+RJ;REH 3.570;2026-03-10;2026-03-15;;VI;Segunda via de fatura;B_monofasico;4,30
+RJ;REH 3.570;2026-03-10;2026-03-15;;VI;Segunda via de fatura;B_bifasico;4,30
+RJ;REH 3.570;2026-03-10;2026-03-15;;VI;Segunda via de fatura;B_trifasico;4,30
+RJ;REH 3.570;2026-03-10;2026-03-15;;VI;Segunda via de fatura;A;8,64
+RJ;REH 3.570;2026-03-10;2026-03-15;;VII;Segunda via declaração de quitação anual de débitos;B_monofasico;4,30
+RJ;REH 3.570;2026-03-10;2026-03-15;;VII;Segunda via declaração de quitação anual de débitos;B_bifasico;4,30
+RJ;REH 3.570;2026-03-10;2026-03-15;;VII;Segunda via declaração de quitação anual de débitos;B_trifasico;4,30
+RJ;REH 3.570;2026-03-10;2026-03-15;;VII;Segunda via declaração de quitação anual de débitos;A;8,64
+RJ;REH 3.570;2026-03-10;2026-03-15;;VIII;Disponibilização dados de medição (memória de massa);B_monofasico;10,07
+RJ;REH 3.570;2026-03-10;2026-03-15;;VIII;Disponibilização dados de medição (memória de massa);B_bifasico;14,41
+RJ;REH 3.570;2026-03-10;2026-03-15;;VIII;Disponibilização dados de medição (memória de massa);B_trifasico;28,81
+RJ;REH 3.570;2026-03-10;2026-03-15;;VIII;Disponibilização dados de medição (memória de massa);A;86,53
+RJ;REH 3.570;2026-03-10;2026-03-15;;IX;Desligamento programado;B_monofasico;57,67
+RJ;REH 3.570;2026-03-10;2026-03-15;;IX;Desligamento programado;B_bifasico;86,53
+RJ;REH 3.570;2026-03-10;2026-03-15;;IX;Desligamento programado;B_trifasico;144,25
+RJ;REH 3.570;2026-03-10;2026-03-15;;IX;Desligamento programado;A;288,49
+RJ;REH 3.570;2026-03-10;2026-03-15;;X;Religação programada;B_monofasico;57,67
+RJ;REH 3.570;2026-03-10;2026-03-15;;X;Religação programada;B_bifasico;86,53
+RJ;REH 3.570;2026-03-10;2026-03-15;;X;Religação programada;B_trifasico;144,25
+RJ;REH 3.570;2026-03-10;2026-03-15;;X;Religação programada;A;288,49
+RJ;REH 3.570;2026-03-10;2026-03-15;;XI;Fornecimento pulsos potência e sincronismo;B_monofasico;10,07
+RJ;REH 3.570;2026-03-10;2026-03-15;;XI;Fornecimento pulsos potência e sincronismo;B_bifasico;14,41
+RJ;REH 3.570;2026-03-10;2026-03-15;;XI;Fornecimento pulsos potência e sincronismo;B_trifasico;28,81
+RJ;REH 3.570;2026-03-10;2026-03-15;;XI;Fornecimento pulsos potência e sincronismo;A;86,53
+RJ;REH 3.570;2026-03-10;2026-03-15;;XII;Comissionamento de obra;B_monofasico;30,20
+RJ;REH 3.570;2026-03-10;2026-03-15;;XII;Comissionamento de obra;B_bifasico;43,22
+RJ;REH 3.570;2026-03-10;2026-03-15;;XII;Comissionamento de obra;B_trifasico;86,44
+RJ;REH 3.570;2026-03-10;2026-03-15;;XII;Comissionamento de obra;A;259,59
+RJ;REH 3.570;2026-03-10;2026-03-15;;XIII;Deslocamento ou Remoção de poste;B_monofasico;
+RJ;REH 3.570;2026-03-10;2026-03-15;;XIII;Deslocamento ou Remoção de poste;B_bifasico;
+RJ;REH 3.570;2026-03-10;2026-03-15;;XIII;Deslocamento ou Remoção de poste;B_trifasico;
+RJ;REH 3.570;2026-03-10;2026-03-15;;XIII;Deslocamento ou Remoção de poste;A;
+RJ;REH 3.570;2026-03-10;2026-03-15;;XIV;Deslocamento ou Remoção de rede;B_monofasico;
+RJ;REH 3.570;2026-03-10;2026-03-15;;XIV;Deslocamento ou Remoção de rede;B_bifasico;
+RJ;REH 3.570;2026-03-10;2026-03-15;;XIV;Deslocamento ou Remoção de rede;B_trifasico;
+RJ;REH 3.570;2026-03-10;2026-03-15;;XIV;Deslocamento ou Remoção de rede;A;
+RJ;REH 3.570;2026-03-10;2026-03-15;;XV;Visita técnica;B_monofasico;10,07
+RJ;REH 3.570;2026-03-10;2026-03-15;;XV;Visita técnica;B_bifasico;14,41
+RJ;REH 3.570;2026-03-10;2026-03-15;;XV;Visita técnica;B_trifasico;28,81
+RJ;REH 3.570;2026-03-10;2026-03-15;;XV;Visita técnica;A;86,53
+RJ;REH 3.570;2026-03-10;2026-03-15;;XVI;Custo administrativo de inspeção;B_monofasico;170,15
+RJ;REH 3.570;2026-03-10;2026-03-15;;XVI;Custo administrativo de inspeção;B_bifasico;255,27
+RJ;REH 3.570;2026-03-10;2026-03-15;;XVI;Custo administrativo de inspeção;B_trifasico;425,57
+RJ;REH 3.570;2026-03-10;2026-03-15;;XVI;Custo administrativo de inspeção;A;5674,70

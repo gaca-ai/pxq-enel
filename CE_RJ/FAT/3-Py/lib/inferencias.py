@@ -95,6 +95,14 @@ CATALOGO = {
         "do mesmo subgrupo: erro de cadastro ou de cobrança.",
         "Tarifa de demanda cobrada (receita ÷ demanda) fora de 3% da tarifa da chave e a 1% da TUSDg do subgrupo; a "
         "demanda é valorizada pela chave de geração."),
+    "TOI/CNR identificado pelo valor fixo da inspecao": (
+        "Cativos", REGRA,
+        "Fatura complementar de consumo não registrado (CNR), emitida após o Termo de Ocorrência e Inspeção (TOI; "
+        "REN 1.000/2021, art. 595), que traz o custo administrativo da inspeção. Sai da valorização pela tarifa, do ajuste "
+        "da Tarifa Social e da 2ª passada: a receita vai para a linha CNR do P × Q.",
+        "Resíduo do total faturado (depois das receitas de energia e demanda, da bandeira e dos tributos) igual, a "
+        "R$ 0,01, a um valor do custo administrativo de inspeção (item XVI da Tabela 5 das REH, tbl/servicos_cobraveis.csv) "
+        "da distribuidora, em qualquer ligação. TOI de inspeção anterior a 2025 não é identificado."),
 }
 
 

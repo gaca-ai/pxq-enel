@@ -5,7 +5,10 @@
 # - `src/CAT/parquet/<UF>_cativo_<ref>_documento.parquet`: GD, refaturamento, AT, baixa renda, consumo proprio e
 #   sem grandeza tarifavel, uma linha por documento;
 # - `src/CAT/parquet/<UF>_cativo_<ref>_demais_bt_agrupado.parquet`: demais BT, somado por tipo de arquivo, classe,
-#   modalidade, subgrupo e data do documento.
+#   modalidade, subgrupo e data do documento;
+# - `src/CAT/parquet/<UF>_cativo_<ref>_cnr.parquet`: documentos de CNR (consumo nao registrado, TOI), fora da
+#   valorizacao pela tarifa, do ajuste da Tarifa Social e da 2a passada: a receita vai para a linha "CNR"
+#   (tipo de faturamento CNR) junto com os lancamentos nao tarifaveis (decisao de 10/12/2026).
 #
 # A logica e a do script de desenvolvimento `2-Checks/pxq_cativo_documento.py` (cenario agrupado), sem
 # alteracao de regra (decisao de 01/12/2026): bloco 1 (quantidade x tarifa homologada), faixas sociais e
@@ -21,7 +24,7 @@
 # | `componentes` | Uma linha por grupo; "[1] <item>" bloco 1 na TA, "[2] <item>" bloco 2 na TA, ajustes e totais por camada |
 # | `componentes_be` | Mesmas linhas, na base economica (BE), com os totais por camada dos dois blocos |
 # | `familias` | Itens agrupados nas sete familias, por camada, nos blocos 1 e 2 |
-# | `nao_tarifaveis` | Receita sem tarifa homologada (UD/ER, bandeira, ICMS, PIS, COFINS) e linhas sem tarifa, agrupadas |
+# | `nao_tarifaveis` | Receita sem tarifa homologada (UD/ER, bandeira, ICMS, PIS, COFINS) e linhas sem tarifa, agrupadas; a linha CNR (tipo de faturamento CNR) fica aqui |
 # | `regulacao` | Bloco 2 em BE, CVA e FIN, item a item (layout PxQ_regulacao) |
 # | `regulacao_mr` | Bloco 2 no formato do Mercado Receita: TipoMercado (Regular, Refaturamento, GD I/II/III/GD0, SCEE), chave, inferencia e colunas do MR |
 # | `conferencia_informe` | Energia e receita por classe x Informe de Gestao do mes (`3-Py/lib/informe_gestao.py`) |
@@ -65,6 +68,7 @@ REF = os.environ.get("PXQ_REF", "2026-10")        # accounting month (AAAA-MM)
 FAT = ROOT / "CE_RJ" / "FAT"
 ARQ_DOC = FAT / "src" / "CAT" / "parquet" / f"{UF}_cativo_{REF}_documento.parquet"
 ARQ_AGR = FAT / "src" / "CAT" / "parquet" / f"{UF}_cativo_{REF}_demais_bt_agrupado.parquet"
+ARQ_CNR = FAT / "src" / "CAT" / "parquet" / f"{UF}_cativo_{REF}_cnr.parquet"
 ARQ_TARIFA_LONG = ROOT / "common" / "tbl" / "tarifas" / "tarifa_long.csv"
 ARQ_DE_PARA_SAMP = FAT / "src" / "de-para_samp" / "de_para_samp.xlsx"   # code descriptions for the lists
 # PxQ item -> Mercado Receita columns (copied from SP, SP/BW/3-Py/2-Checks/gera_de_para_regulacao_MR.py)
@@ -133,7 +137,7 @@ COL_INJECAO_PROPRIA = "enelativainjnaoseaplica"
 TOL_CONFERENCIA = 0.01
 
 # %% [markdown]
-# ## Passo 1 - Ler as duas bases preparadas
+# ## Passo 1 - Ler as bases preparadas (documento, agrupado e CNR)
 
 # %%
 COD = ["data", "tipo_arquivo", "classe_consumo", "modal_tarifaria", "subgrupo_tarifa", "subconjunto"]
@@ -149,7 +153,7 @@ NUM = list(ENERGIA) + list(ENERGIA.values()) + list(DEMANDA) + list(DEMANDA.valu
 TEXTO_BASE = ["tipo_arquivo", "classe_consumo", "modal_tarifaria", "subgrupo_tarifa", "subconjunto"]
 
 t0 = time.time()
-for arq in (ARQ_DOC, ARQ_AGR):
+for arq in (ARQ_DOC, ARQ_AGR, ARQ_CNR):
     if not arq.exists():
         raise FileNotFoundError(f"{arq} nao encontrado: rodar antes o 03_prepara_base_cativo.py")
 doc = pd.read_parquet(ARQ_DOC, columns=["opbel"] + COD + NUM + COLS_SCEE)
@@ -171,11 +175,24 @@ base["data"] = pd.to_datetime(base["data"], format="%Y%m%d")
 for c in TEXTO_BASE + ["ORIGEM"]:
     base[c] = base[c].astype(str).astype("category")
 base[NUM + COLS_SCEE] = base[NUM + COLS_SCEE].astype("float64")
+# CNR (TOI) documents (decision of 10/12/2026): out of the tariff valuation, of the Tarifa Social adjustment and of
+# the 2nd pass; the revenue goes to the line "CNR" (billing type CNR) with the non-tariff entries. Grouped here by
+# the layout codes; the number of documents and the revenue of each document feed the summaries
+CNR_COD = ["tipo_arquivo", "classe_consumo", "subgrupo_tarifa", "subconjunto"]
+cnr = pd.read_parquet(ARQ_CNR, columns=CNR_COD + NUM)
+cnr[NUM] = cnr[NUM].astype("float64")
+COLS_RECEITA_BASE = list(ENERGIA.values()) + list(DEMANDA.values()) + NAO_TARIFAVEIS
+RECEITA_CNR = cnr[COLS_RECEITA_BASE].to_numpy().sum()
+RECEITA_CNR_MODULO = cnr[COLS_RECEITA_BASE].sum(axis=1).abs().sum()
+cnr["RECEITA_CNR"] = cnr[list(ENERGIA.values()) + list(DEMANDA.values())].sum(axis=1)   # energy and demand revenue
+cnr["CONSUMO_CNR"] = cnr[list(ENERGIA)].sum(axis=1)                                      # kWh
+cnr["N_DOCS"], cnr["ORIGEM"], cnr["CLASSE_GD"] = 1, "DOCUMENTO", ""
+cnr_g = cnr.groupby(CNR_COD + ["ORIGEM", "CLASSE_GD"], as_index=False).sum()
 # revenue of the base = sum of the energy-related columns (02/12/2026); total_fat is informative only (P28)
-RECEITA_BASE = base[list(ENERGIA.values()) + list(DEMANDA.values()) + NAO_TARIFAVEIS].to_numpy().sum()
-TOTAL_FAT_BASE = base["total_fat"].sum()
-print(f"Base: {int(base['N_DOCS'].sum()):,} documentos em {len(base):,} linhas "
-      f"({int((base['ORIGEM'] == 'AGRUPADO').sum()):,} grupos dos demais BT), "
+RECEITA_BASE = base[list(ENERGIA.values()) + list(DEMANDA.values()) + NAO_TARIFAVEIS].to_numpy().sum() + RECEITA_CNR
+TOTAL_FAT_BASE = base["total_fat"].sum() + cnr["total_fat"].sum()
+print(f"Base: {int(base['N_DOCS'].sum()) + len(cnr):,} documentos em {len(base):,} linhas "
+      f"({int((base['ORIGEM'] == 'AGRUPADO').sum()):,} grupos dos demais BT; {len(cnr):,} documentos de CNR fora da valorizacao), "
       f"receita (soma das colunas) {RECEITA_BASE / 1e6:,.2f} MR$, total_fat {TOTAL_FAT_BASE / 1e6:,.2f} MR$ "
       f"(informativo) ({time.time() - t0:.0f} s)")
 
@@ -707,6 +724,7 @@ INF_GD_DIVERGE = "GD classificado pela receita em classe diferente da base"
 INF_CHAVE_TARIFA = "Demanda faturada pela tarifa de geracao (cadastro em outra chave)"
 INF_COMP_TRAVA = "Energia compensada da GD II inferida pela receita (ate a energia injetada pela UC)"
 INF_COMP_SEM = "Energia compensada da GD II inferida pela receita (creditos de outra UC)"
+INF_CNR = "TOI/CNR identificado pelo valor fixo da inspecao"          # billing rule: only in the summary
 # inferences the billing team has to confirm (the base diverges); the others are billing rules (summary only)
 INFERENCIAS_A_CONFIRMAR = {INF_TS_DS, INF_GD_DIVERGE, INF_CHAVE_TARIFA, INF_COMP_SEM}
 
@@ -1017,6 +1035,19 @@ for col, (mont, quant, texto) in NT_COLS.items():
     p = p.reset_index()
     p["GRP_MONT"], p["GRP_QUANT"], p["GRP_QUANT_TXT"], p["SITUACAO"] = mont, quant, texto, "NÃO"
     partes.append(p)
+# CNR (TOI) documents: one entry for the revenue of the energy and demand columns (with the energy in kWh) and one
+# for each other non-tariff column, all marked "CNR" (billing type, market type and inference set after identifica)
+for col, (mont, quant, texto) in {"RECEITA_CNR": ("RECEITA_CNR", "", "Receita do consumo nao registrado (CNR/TOI)"),
+                                  **NT_COLS}.items():
+    m = cnr_g[col].abs() > 1e-9
+    if not m.any():
+        continue
+    p = cnr_g.loc[m, CHAVES_NT].copy()
+    p["RECEITA_BRL"], p["LINHAS_ORIGEM"] = cnr_g.loc[m, col], cnr_g.loc[m, "N_DOCS"]
+    p["DEMANDA"] = cnr_g.loc[m, [k for k, v in ULTRAPASSAGEM.items() if v == col][0]] if quant else 0.0
+    p["CONSUMO_TUSD"] = cnr_g.loc[m, "CONSUMO_CNR"] if col == "RECEITA_CNR" else 0.0
+    p["GRP_MONT"], p["GRP_QUANT"], p["GRP_QUANT_TXT"], p["SITUACAO"], p["CNR"] = mont, quant, texto, "NÃO", True
+    partes.append(p)
 # tariff lines whose key has no tariff in the vintage (or no SAMP de-para)
 st = lin[lin["T"].isna()]
 if len(st):
@@ -1034,6 +1065,11 @@ fora = pd.concat(partes, ignore_index=True)
 for c in fora.columns[fora.dtypes == "category"]:
     fora[c] = fora[c].astype(str)
 fora = identifica(fora)
+# CNR (TOI): billing type CNR, regular market type and the inference (the line "CNR" of the P x Q)
+_cnr = fora["CNR"].eq(True)
+fora.loc[_cnr, "TIPO_FATURAMENTO"] = "CNR"
+fora.loc[_cnr, "TIPO_MERCADO"] = "Regular"
+fora.loc[_cnr, "INFERENCIA"] = INF_CNR
 for c in ["CONSUMO_TUSD", "DEMANDA"]:
     fora[c] = fora[c].fillna(0.0) if c in fora else 0.0
 fora["CONSUMO_TE"] = fora["CONSUMO_TUSD"]
@@ -1074,6 +1110,7 @@ def monta_aba(colunas_b1, colunas_b2, extra=None, extra_b1=None):
     nt = nt.reset_index()
     nt["CHAVE"] = np.where(nt["SITUACAO"] == "SEM TARIFA", "(chave sem tarifa na tabela de tarifas)", "")
     nt["TIPO_MERCADO"] = g2["TIPO_MERCADO"].agg(junta).values
+    nt["INFERENCIA"] = g2["INFERENCIA"].agg(junta).replace("", np.nan).values      # only the CNR lines carry it
     nt["TARIFAVEL_TXT"] = nt["SITUACAO"]
     nt = nt.reindex(columns=corpo.columns)
     nt[[c for c in corpo.columns if c.startswith("[")]] = np.nan
@@ -1189,6 +1226,7 @@ resumo = pd.Series({
     "Receita da base - soma das colunas (MR$)": RECEITA_BASE / MR,
     "Total faturado - total_fat, informativo (MR$)": TOTAL_FAT_BASE / MR,
     "Receita nao tarifavel (MR$)": nao_tarifavel / MR,
+    "Receita CNR, inclusa na nao tarifavel (MR$)": RECEITA_CNR / MR,
     "Receita tarifavel (MR$)": tarifavel / MR,
     "Energia faturada (MWh)": ident["CONSUMO_TUSD"].sum() / 1000.0,
     "Consumo minimo inferido (MWh)": (ident["ENERGIA_COM_TUSD"].sum() - ident["CONSUMO_TUSD"].sum()) / 1000.0,
@@ -1292,6 +1330,13 @@ _inf = out[out["INFERENCIA_DOC"] != ""]
 _todas = (lista_documentos(_inf, _inf["INFERENCIA_DOC"]).rename(columns={"Motivo": "Inferência"})
           .assign(**{"Gera 2ª passada": (_inf["MOTIVO"] != "").values}))
 res_inf = resumo_lista(_todas, "Inferência")
+# CNR (TOI) documents are not valued by the tariff and are not in the lists: one row with their documents and revenue
+# (MR$; the revenue of the CNR line goes in "Receita tarifável", difference zero by construction)
+if len(cnr):
+    res_inf.loc[INF_CNR] = pd.Series({"Linhas": len(cnr), "Documentos": len(cnr),
+                                      "Receita tarifável (MR$)": RECEITA_CNR / MR,
+                                      "Receita em módulo (MR$)": RECEITA_CNR_MODULO / MR,
+                                      "Diferença líquida (MR$)": 0.0, "Diferença em módulo (MR$)": 0.0})
 res_inf.insert(0, "Tipo", np.where(res_inf.index.isin(INFERENCIAS_A_CONFIRMAR), "A confirmar", "Regra de faturamento"))
 # sheet "Inferências": only the inferences to confirm; AT document by document, BT grouped (the captive base has
 # no customer identifier); the BT documents go to a parquet next to the list
@@ -1342,8 +1387,8 @@ if len(conferencia_informe):
 controle = pd.DataFrame([{
     "PROCESSO": "CATIVO", "SOURCE": SOURCE, "DISTRIBUIDORA": UF, "REFERENCIA": REF,
     "EXECUTADO_EM": dt.datetime.now().isoformat(timespec="seconds"),
-    "BASES": f"{ARQ_DOC.name} | {ARQ_AGR.name}",
-    "DOCUMENTOS": int(out["N_DOCS"].sum()),
+    "BASES": f"{ARQ_DOC.name} | {ARQ_AGR.name} | {ARQ_CNR.name}",
+    "DOCUMENTOS": int(out["N_DOCS"].sum()) + len(cnr), "DOCUMENTOS_CNR": len(cnr), "RECEITA_CNR_BRL": RECEITA_CNR,
     "RECEITA_BASE_BRL": RECEITA_BASE, "TOTAL_FAT_BRL": TOTAL_FAT_BASE, "RECEITA_TARIFAVEL_BRL": tarifavel, "RECEITA_NAO_TARIFAVEL_BRL": nao_tarifavel,
     "BLOCO1_TA_BRL": ident["CALCULADO_TA"].sum(), "AJUSTE_TARIFA_SOCIAL_BRL": ident["AJUSTE_TARIFA_SOCIAL_BRL"].sum(),
     "AJUSTE_IRRIGACAO_BRL": ident["AJUSTE_IRRIGACAO_BRL"].sum(), "AJUSTE_APE_BRL": 0.0, "AJUSTE_1A_PASSADA_BRL": 0.0,
