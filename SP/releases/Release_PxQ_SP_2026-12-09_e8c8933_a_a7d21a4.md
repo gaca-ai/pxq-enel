@@ -6,7 +6,7 @@ de geração dos layouts.
 | Item | Conteúdo |
 |---|---|
 | Versão de origem | Tag `envio-TI-2026-11-23` (commit `e8c8933`, 23/11/2026) |
-| Versão de destino | Commit `PENDENTE` (09/12/2026), branch `main` |
+| Versão de destino | Commit `a7d21a4` (09/12/2026), branch `main` |
 | Repositório | `C:\python_projects\claude\p_x_q` – pasta `SP/BW` |
 | Unidades | MR$ nos resumos; layouts em R$ mil; energia em MWh; demanda em MW |
 | Escopo | Uma correção obrigatória (seção 2) e um check novo (seção 3). Nenhum valor em R$ muda. As mudanças do repositório em `CE_RJ/` e `common/` no período são do projeto de CE e RJ e não afetam SP. |
