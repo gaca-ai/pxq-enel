@@ -530,6 +530,13 @@ lidas e reportadas, para que a conferência contra a aba consolidada as desconte
 - **Ceris.** O lado TE é aberto pela TE de suprimento da tabela homologada (Passo 4), nas quatro
   camadas. A aba `SD tarifas` só é usada se a tabela tiver o lado da linha zerado, o que não ocorre
   mais em 2024 a 2026.
+- **Energia da Ceris: TE sem Proinfa, TUSD com Proinfa.** A cota do Proinfa chega à Ceris pela CCEE,
+  não é vendida pela Enel SP: a TE é cobrada sobre a "Energia s/ Proinfa". A energia inteira passa pela
+  rede: a TUSD é cobrada sobre a "Energia Total". Conferido nas faturas (dez/25: TE R$ 555.129,56 ÷
+  278,27 R$/MWh = 1.994,93 MWh, a energia sem Proinfa; TUSD R$ 8.060,41 ÷ 3,96 R$/MWh = 2.035,46 MWh,
+  a energia total). Como a energia da Ceris é contada uma vez, na linha de TUSD, o CONSUMO do layout é a
+  energia total, igual ao informe de gestão. A ultrapassagem da Ceris fica na coluna DEMANDA
+  ULTRAPASSAGEM; o informe não a soma na demanda da Ceris (soma só a do cativo do BW).
 
 ## Passo 14 — Juntar BW e SD e conferir
 
