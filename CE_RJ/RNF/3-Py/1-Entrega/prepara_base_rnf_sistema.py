@@ -7,7 +7,7 @@ The BT file is ~1 GB per month, so it is read in chunks and written
 incrementally with a pyarrow ParquetWriter (memory stays bounded).
 
 Usage (from CE_RJ/RNF):
-    python 3-Py/1-Entrega/prepara_base_rnf_sistema.py --ref 2026-09 --nivel BT --uf RJ
+    python 3-Py/1-Entrega/prepara_base_rnf_sistema.py --ref 2026-09 --nivel AT --uf CE
     python 3-Py/1-Entrega/prepara_base_rnf_sistema.py --ref 2026-09 --nivel AT --uf RJ --entrada "src/CLIENTES_ALTA_*.txt"
 
 Input (default): src/<UF>/<AAAAMM>/CLIENTES_ALTA_*.txt or CLIENTES_BAIXAT_*.txt
@@ -150,7 +150,12 @@ def main() -> None:
            "demanda": 0.0, "pis_cofins_dem": 0.0, "bandeira_com_trib": 0.0}
     clientes = set()
 
-    writer = pq.ParquetWriter(saida, SCHEMA, compression="zstd")
+    # Write to a temporary file and rename only after a complete run,
+    # so an interrupted run never leaves a partial parquet with the final name
+    tmp = saida.with_name(saida.name + ".tmp")
+    tmp.unlink(missing_ok=True)
+    writer = pq.ParquetWriter(tmp, SCHEMA, compression="zstd")
+    concluido = False
     try:
         for arq in arquivos:
             enc = detectar_encoding(arq)
@@ -158,8 +163,6 @@ def main() -> None:
             if cab != LAYOUT:
                 faltam = [c for c in LAYOUT if c not in cab]
                 sobram = [c for c in cab if c not in LAYOUT]
-                writer.close()
-                saida.unlink(missing_ok=True)
                 sys.exit(f"Layout diferente do esperado em {arq.name}. Faltam: {faltam}. Sobram: {sobram}")
 
             print(f"Lendo {arq.name} ({arq.stat().st_size / 1e6:,.0f} MB, {enc})")
@@ -178,8 +181,15 @@ def main() -> None:
                 tot["bandeira_com_trib"] += df["bandeira_tarifaria_com_tributo"].sum()
                 clientes.update(df["numero_cliente"].dropna().unique())
                 print(f"  bloco {i}: {tot['linhas']:,} linhas acumuladas")
+        concluido = True
     finally:
         writer.close()
+        if not concluido:
+            # failed or interrupted: discard the partial file (the error still propagates)
+            tmp.unlink(missing_ok=True)
+
+    # Success: replace the final file atomically
+    tmp.replace(saida)
 
     # Conference: energy in MWh, values in MR$
     print("\nGravado:", saida)

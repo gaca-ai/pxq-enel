@@ -135,7 +135,8 @@ common/
 ├── README.md                     este documento
 ├── 3-Py/
 │   ├── extrai_pcat.py            tarifas homologadas -> tbl/tarifas/tarifa_long.csv (PCAT e dados abertos da ANEEL)
-│   └── le_aneel_componentes.py   leitura de uma vigência dos dados abertos da ANEEL (usado pelo extrai_pcat)
+│   ├── le_aneel_componentes.py   leitura de uma vigência dos dados abertos da ANEEL (usado pelo extrai_pcat)
+│   └── rnf_saldo.py              RNF no layout: provisão, estorno, saldo e saldo YTD (usado pela RNF de CE e RJ)
 ├── tbl/
 │   └── tarifas/tarifa_long.csv   tarifas homologadas: distribuidora × vigência × camada × chave, 37 itens
 └── contexto_regulatorio/         CONTEXTO_REGULATORIO.md, README_GD.md e as normas (PDF), uma pasta por tema
@@ -146,6 +147,7 @@ common/
 | `tbl/tarifas/tarifa_long.csv` | Tabela única de tarifas de CE e RJ (e da RNF de CE e RJ): uma linha por distribuidora, vigência, camada (TA, BE, CVA, FIN) e chave, com as datas de início e fim de cada vigência e a origem da linha (`PCAT`, `ANEEL_DADOS_ABERTOS`, `DERIVADA_RESIDENCIAL`, `TE_SUPRIMENTO`). SP mantém a sua em `SP/BW/tbl/tarifas/` |
 | `3-Py/extrai_pcat.py` | Gera a tabela. Vigências recentes pelo PCAT; históricas pelos dados abertos da ANEEL (componentes tarifárias), com FIN = TA − BE − CVA. Deriva o Desconto Social nas vigências em vigor a partir de 01/01/2026 cujo PCAT não o traz. Roda a cada nova vigência |
 | `3-Py/le_aneel_componentes.py` | Lê uma vigência do parquet de dados abertos da ANEEL: descarta as linhas duplicadas, aplica o de-para de componentes e confere os totais |
+| `3-Py/rnf_saldo.py` | Abas da RNF no layout Receita Faturada: `Provisao`, `Estorno` (provisão do mês anterior com sinal trocado), `Saldo` e `Saldo_YTD` (provisão − provisão de dezembro do ano anterior), a partir da aba `Layout_base` do relatório detalhado de cada mês. Mesmas regras da RNF de SP, que mantém a implementação própria no notebook |
 | `contexto_regulatorio/` | Embasamento regulatório (seção 3) e as normas em PDF |
 
 ## 5. Saídas padrão
