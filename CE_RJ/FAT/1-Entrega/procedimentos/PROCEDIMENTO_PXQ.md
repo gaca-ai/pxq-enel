@@ -1,6 +1,6 @@
 # Procedimento P × Q (Enel CE e Enel RJ): como o faturamento vira abertura por item tarifário
 
-Manual gerencial do notebook `1-Entrega/Abertura_PxQ.ipynb`. Cada seção corresponde a um passo e explica o
+Manual gerencial do notebook `3-Py/1-Entrega/02_Abertura_PxQ_livres.ipynb`. Cada seção corresponde a um passo e explica o
 que ele faz e por que faz. A ideia geral (bloco 1 = quantidade × tarifa homologada; bloco 2 = descontos
 regulatórios + 2ª passada, fechando com a receita) está no [README comum](../../../../common/README.md), seção 2, e
 não é repetida.
@@ -46,7 +46,7 @@ RJ), tarifas em `common/tbl/tarifas/tarifa_long.csv`.
 
 ## Passo 1 — Ler a base e conferir o recebimento
 
-**Padronização das entregas (`3-Py/1-Entrega/prepara_base_livres.py`, antes do notebook).** A base SAMP LV chega
+**Padronização das entregas (`3-Py/1-Entrega/01_prepara_base_livres.py`, antes do notebook).** A base SAMP LV chega
 em formatos diferentes: um arquivo por mês (`<MM>.<AAAA>_SAMP_<UF> LV.XLSX`) ou vários meses num arquivo, uma aba
 por mês (`<UF> LV jan26 a set26.xlsx`, abas `<mmm><aa>`). O script lê todos os arquivos de `src/LV` e grava uma
 base por distribuidora e mês (`src/LV/padronizado/LV_<UF>_<AAAA-MM>.parquet`):
@@ -395,7 +395,7 @@ inteiro. Regras já definidas:
   receita da base é a soma das colunas; o `total_fat` não entra (02/12/2026). O que ele traz além das colunas
   (CIP, parcelamentos, juros, multas, serviços?) só será conhecido com as faturas (P16).
 - O não explicado fica como está até a área concluir os ajustes nas bases (30/11/2026).
-- Preparação da base (`prepara_base_cativo.py`): localizada pela distribuidora e pelo mês no nome do arquivo, em
+- Preparação da base (`03_prepara_base_cativo.py`): localizada pela distribuidora e pelo mês no nome do arquivo, em
   qualquer padrão (`<UF>_FAT_Cativo_<AAAA>.<MM>.csv`, `<UF>_<AAAAMM>_SAMP_M_DT_*.zip`), ou o zip mais recente da TI;
   o separador decimal (vírgula ou ponto) é detectado no próprio arquivo; o mês é sempre conferido em `data_yyyymm`.
 - Tarifa proporcional (03/12/2026): no faturamento, as vigências são ponderadas pelos dias do ciclo de leitura
@@ -439,7 +439,7 @@ O Excel sai só na consolidação (Passo 17), quando livres e cativos do mês es
 
 ## Passo 17 — Consolidação do mês (Excel)
 
-`3-Py/1-Entrega/consolida_pxq.py <UF> <AAAA-MM>` junta livres e cativos (empilhados, coluna `Source`) e gera os
+`3-Py/1-Entrega/05_consolida_pxq.py <UF> <AAAA-MM>` junta livres e cativos (empilhados, coluna `Source`) e gera os
 mesmos produtos de SP:
 
 | Arquivo | Conteúdo |

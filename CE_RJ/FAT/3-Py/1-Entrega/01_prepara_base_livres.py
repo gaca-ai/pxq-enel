@@ -2,7 +2,7 @@
 # # Base dos livres (SAMP LV): preparacao para o P x Q
 #
 # Le todas as extracoes SAMP LV da pasta `src/LV`, em qualquer formato de entrega, e grava uma base
-# padronizada por distribuidora e mes, lida pelo `Abertura_PxQ.ipynb`:
+# padronizada por distribuidora e mes, lida pelo `02_Abertura_PxQ_livres.ipynb`:
 # `src/LV/padronizado/LV_<UF>_<AAAA-MM>.parquet` (decisao de 03/12/2026).
 #
 # | Entrega | Exemplo | Mes |

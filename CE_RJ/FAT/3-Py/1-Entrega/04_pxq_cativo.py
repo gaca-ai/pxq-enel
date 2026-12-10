@@ -1,7 +1,7 @@
 # %% [markdown]
 # # P x Q dos cativos (CE e RJ) - base SAMP de documentos
 #
-# Valoriza a base dos cativos preparada pelo `prepara_base_cativo.py` (rodar antes, uma vez por mes):
+# Valoriza a base dos cativos preparada pelo `03_prepara_base_cativo.py` (rodar antes, uma vez por mes):
 # - `src/CAT/<UF>_cativo_<ref>_documento.parquet`: GD, refaturamento, AT, baixa renda, consumo proprio e
 #   sem grandeza tarifavel, uma linha por documento;
 # - `src/CAT/<UF>_cativo_<ref>_demais_bt_agrupado.parquet`: demais BT, somado por tipo de arquivo, classe,
@@ -12,7 +12,7 @@
 # ajuste da Tarifa Social, consumo minimo do GD, vigencia do refaturamento identificada pela tarifa e 2a
 # passada proporcional por grupo.
 #
-# Saidas em parquet, no mesmo layout das tabelas dos livres (`Abertura_PxQ.ipynb`), com Source = "SAMP CAT",
+# Saidas em parquet, no mesmo layout das tabelas dos livres (`02_Abertura_PxQ_livres.ipynb`), com Source = "SAMP CAT",
 # para a consolidacao empilhar livres + cativos tabela a tabela
 # (`1-Entrega/parquet/<UF>_<ref>/cativo_<tabela>.parquet`):
 #
@@ -42,7 +42,7 @@
 #
 # Valores em R$ nas tabelas (como nos livres); MR$ nos resumos impressos. Energia em kWh nas tabelas do layout
 # (como nos livres) e MWh nos resumos; demanda em kW. Converter em notebook, se necessario:
-# `jupytext --to ipynb pxq_cativo.py`.
+# `jupytext --to ipynb 04_pxq_cativo.py`.
 
 # %% [markdown]
 # ## Passo 0 - Parametros
@@ -151,7 +151,7 @@ TEXTO_BASE = ["tipo_arquivo", "classe_consumo", "modal_tarifaria", "subgrupo_tar
 t0 = time.time()
 for arq in (ARQ_DOC, ARQ_AGR):
     if not arq.exists():
-        raise FileNotFoundError(f"{arq} nao encontrado: rodar antes o prepara_base_cativo.py")
+        raise FileNotFoundError(f"{arq} nao encontrado: rodar antes o 03_prepara_base_cativo.py")
 doc = pd.read_parquet(ARQ_DOC, columns=["opbel"] + COD + NUM + COLS_SCEE)
 doc["opbel"] = doc["opbel"].astype("int64")
 if doc["opbel"].duplicated().any():
@@ -1048,7 +1048,7 @@ def familias_por_camada(bloco):
 
 
 def monta_aba(colunas_b1, colunas_b2, extra=None, extra_b1=None):
-    """Same construction as the livres (Abertura_PxQ.ipynb, Passo 11)."""
+    """Same construction as the livres (02_Abertura_PxQ_livres.ipynb, Passo 11)."""
     esq = ident[IDENTIFICACAO].copy()
     esq.insert(0, "SOURCE", ident["SOURCE"].values)
     esq["TARIFAVEL_TXT"] = "SIM"
@@ -1230,7 +1230,7 @@ out["MOTIVO"] = np.where(gera_2a, np.select(
 
 
 def lista_documentos(d, motivo):
-    """Documents (or groups) in the columns of the exception lists, same as the livres (Abertura_PxQ.ipynb)."""
+    """Documents (or groups) in the columns of the exception lists, same as the livres (02_Abertura_PxQ_livres.ipynb)."""
     sg = d["subgrupo_tarifa"].astype(str)
     detalhe = ("vigencia " + d["VIGENCIA"].astype(str) + " (" + d["VIG_MOTIVO"].astype(str).str.lower() + ")"
                + np.where(d["CLASSE_GD"].astype(str) != "", "; " + d["CLASSE_GD"].astype(str), "")
@@ -1387,3 +1387,129 @@ print(f"gravado: {ARQ_EXCECOES}")
 print(f"gravado: {ARQ_INFERENCIAS} ({int((~_at).sum()):,} documentos de BT com inferencia a confirmar)")
 if max(len(excecoes), len(inferencias)) > 1_000_000:
     print(f"ATENCAO: {len(excecoes):,} linhas de excecao; a aba Documentos traz so as primeiras 1.000.000")
+
+
+# %% [markdown]
+# ## Passo 11 - Abertura por documento no formato do Mercado Receita
+#
+# Uma linha por documento (fatura) x dimensoes do Mercado Receita, com as colunas do `regulacao_mr` e o total
+# da 2a passada. Diferente das outras saidas, a 2a passada fecha cada documento na propria receita (decisao de
+# 07/12/2026): fator = receita do documento / P x Q do documento (bloco 1 + ajustes da Tarifa Social e da
+# irrigacao), o mesmo em todos os itens e camadas; documento sem valor pela tarifa fica com a receita como
+# residuo. O demais BT entra em linhas agrupadas (sem numero de documento, com a quantidade de documentos).
+# Somas: receita e quantidades iguais as do `regulacao_mr`; colunas do MR + residuo = receita. Gravado em lotes
+# (`cativos_por_fatura_mr.parquet`) e consolidado com os livres pelo `06_relatorio_por_fatura.py`.
+
+# %%
+import pyarrow as pa
+import pyarrow.parquet as pq
+
+ARQ_DOCUMENTOS_MR = DIR_SAIDA / "cativos_por_fatura_mr.parquet"
+LINHAS_POR_LOTE = 200_000
+# control columns of the per-document opening, the same in the livres (zero where they do not apply)
+COLS_CONTROLE_DOC = {"BLOCO1": "Valor calculado (bloco 1)", "AJ_TS": "Ajuste Tarifa Social (R$)",
+                     "AJ_IRR": "Ajuste irrigação e aquicultura (R$)", "AJ_APE": "Ajuste regime APE (R$)",
+                     "AJ_1A": "Ajuste 1ª passada (R$)", "SEGUNDA_PASSADA": "2ª passada (R$)",
+                     "RESIDUO": "Resíduo sem item tarifário (R$)"}
+# MR column of each item, per layer, as a matrix (items x MR columns): the same de-para of the regulacao_mr
+MAPA_MR = {}
+for _c in CAMADAS_REG:
+    MAPA_MR[_c] = np.zeros((len(ITENS), len(ORDEM_MR)))
+    for _k, _i in enumerate(ITENS):
+        MAPA_MR[_c][_k, ORDEM_MR.index(COL_MR[f"{_c}|BL2|{_i}"])] = 1.0
+
+
+def documentos_mr(d):
+    """Per-document opening of valued lines (all lines of each document in d) in the Mercado Receita columns."""
+    d = d.copy()
+    d["QTD_TS"] = np.where(d["AJUSTE_TS"] != 0, d["QTD_VAL"], 0.0)
+    d["QTD_IRR"] = d["QTD_VAL"] * d["PCT_IRRIGACAO"]
+    w = pesos_scee(d)
+    idx = pd.MultiIndex.from_frame(d[["VIGENCIA"] + CHAVE].astype(str))
+    t = {c: TAR_ITENS.xs(c, level="CAMADA").reindex(idx).fillna(0.0).values * w for c in CAMADAS}
+    ta = t["TA"].sum(axis=1)
+    qb = (d["QTD_VAL"] - d["QTD_TS"] - d["QTD_IRR"]).to_numpy()
+    pxq = qb * ta
+    ids = d["ID"].to_numpy()
+    pxq_doc = pd.Series(pxq).groupby(ids).transform("sum").to_numpy()
+    rec_doc = pd.Series(d["REC"].to_numpy()).groupby(ids).transform("sum").to_numpy()
+    ok = np.abs(pxq_doc) > 1e-9
+    fator = np.where(ok, rec_doc / np.where(ok, pxq_doc, 1.0), 0.0)
+    d["BLOCO1"] = d["QTD_VAL"].to_numpy() * ta
+    d["AJ_TS"] = -d["QTD_TS"].to_numpy() * ta
+    d["AJ_IRR"] = -d["QTD_IRR"].to_numpy() * ta
+    d["AJ_APE"] = 0.0
+    d["AJ_1A"] = 0.0
+    d["TOTAL_TA"] = pxq * fator
+    d["SEGUNDA_PASSADA"] = np.where(ok, d["TOTAL_TA"] - pxq, 0.0)
+    d["RESIDUO"] = np.where(ok, 0.0, d["REC"])
+    valores = sum(((qb * fator)[:, None] * t[c]) @ MAPA_MR[c] for c in CAMADAS_REG)
+    d = identifica(d)
+    d["DETALHE_MR"] = np.select([d["SCEE"].astype(str) != "", d["COL"].astype(str) == "cons_reservado_tusd"],
+                                ["SCEE", "IRRIG./AQUIC."], NSA)
+    d["AGENTE_MR"], d["OPCAO_MR"], d["ANOMES"] = NSA, "CATIVO", pd.Timestamp(f"{REF}-01")
+    e = d["UNIDADE"].astype(str) == "MWh"
+    d["D"] = np.where(e, 0.0, d["QTD_VAL"])
+    d["TUSD_E"] = np.where(e, d["QTD_VAL"], 0.0)
+    d["TE_E"] = np.where(d["SCEE"].astype(str) != "", 0.0, d["TUSD_E"])
+    chaves = ["ID", "ORIGEM", "N_DOCS", "subconjunto"] + list(DIM_MR)
+    for c in chaves:
+        if c != "ANOMES" and c != "N_DOCS":
+            d[c] = d[c].astype(str)
+    num = ["D", "TUSD_E", "TE_E", "REC", "TOTAL_TA"] + list(COLS_CONTROLE_DOC)
+    x = pd.concat([d[chaves + num].reset_index(drop=True), pd.DataFrame(valores, columns=ORDEM_MR)], axis=1)
+    x = x.groupby(chaves, sort=False, dropna=False).sum().reset_index()
+    x["Documento"] = pd.Series(np.where(x["ORIGEM"] == "DOCUMENTO", x["ID"], None), dtype="string")
+    x = x.drop(columns="ID").rename(columns={**DIM_MR, **COLS_CONTROLE_DOC, "ORIGEM": "Origem",
+                                             "N_DOCS": "Qtd. documentos", "subconjunto": "Subconjunto",
+                                             "REC": "RECEITA DE FORNECIMENTO",
+                                             "TOTAL_TA": "Total com Tar de aplicação"})
+    x.insert(0, "Distribuidora", UF)
+    x.insert(0, "Source", SOURCE)
+    ordem = (["Source", "Distribuidora", "Documento", "Origem", "Qtd. documentos", "Subconjunto"] + list(DIM_MR.values())
+             + ["D", "TUSD_E", "TE_E", "RECEITA DE FORNECIMENTO", "Total com Tar de aplicação"] + ORDEM_MR
+             + list(COLS_CONTROLE_DOC.values()))
+    return x[ordem]
+
+
+# documents split in batches without breaking a document (all its lines in the same batch)
+_val = lin[lin["T"].notna()].sort_values("ID", kind="stable").reset_index(drop=True)
+_por_id = _val.groupby("ID", sort=False).size()
+_lote_id = (_por_id.cumsum().to_numpy() - 1) // LINHAS_POR_LOTE
+_lote = np.repeat(_lote_id, _por_id.to_numpy())
+_tot = {}
+_escritor, _esquema, _linhas_doc = None, None, 0
+for _k in np.unique(_lote):
+    _x = documentos_mr(_val[_lote == _k])
+    _tab = pa.Table.from_pandas(_x, preserve_index=False) if _esquema is None else \
+        pa.Table.from_pandas(_x, schema=_esquema, preserve_index=False)
+    if _escritor is None:
+        _esquema = _tab.schema
+        _escritor = pq.ParquetWriter(ARQ_DOCUMENTOS_MR, _esquema)
+    _escritor.write_table(_tab)
+    _linhas_doc += len(_x)
+    for _c in ["D", "TUSD_E", "TE_E", "RECEITA DE FORNECIMENTO", "Total com Tar de aplicação"] + ORDEM_MR \
+            + list(COLS_CONTROLE_DOC.values()):
+        _tot[_c] = _tot.get(_c, 0.0) + _x[_c].sum()
+if _escritor is not None:
+    _escritor.close()
+del _val
+gc.collect()
+
+# checks: same revenue and quantities as the regulacao_mr; MR columns + residue = revenue
+_res = _tot["Resíduo sem item tarifário (R$)"]
+_mr_doc = sum(_tot[c] for c in ORDEM_MR)
+CONF_DOC = {"receita x regulacao_mr": _tot["RECEITA DE FORNECIMENTO"] - aba_regulacao_mr["RECEITA DE FORNECIMENTO"].sum(),
+            "D x regulacao_mr": _tot["D"] - aba_regulacao_mr["D"].sum(),
+            "TUSD_E x regulacao_mr": _tot["TUSD_E"] - aba_regulacao_mr["TUSD_E"].sum(),
+            "TE_E x regulacao_mr": _tot["TE_E"] - aba_regulacao_mr["TE_E"].sum(),
+            "colunas do MR + residuo x receita": _mr_doc + _res - _tot["RECEITA DE FORNECIMENTO"],
+            "bloco 1 + ajustes + 2a passada + residuo x receita":
+                sum(_tot[c] for c in COLS_CONTROLE_DOC.values()) - _tot["RECEITA DE FORNECIMENTO"]}
+print(f"\nAbertura por documento: {_linhas_doc:,} linhas | 2a passada {_tot['2ª passada (R$)'] / 1e6:,.2f} MR$ "
+      f"(por grupo: {ident['AJUSTE_2A_PASSADA_BRL'].sum() / 1e6:,.2f}) | residuo {_res / 1e6:,.2f} MR$")
+for _k, _v in CONF_DOC.items():
+    print(f"  {_k:.<55} diferenca {_v:,.6f}")
+if max(abs(v) for v in CONF_DOC.values()) > TOL_CONFERENCIA:
+    raise ValueError("abertura por documento nao confere com o regulacao_mr")
+print(f"gravado: {ARQ_DOCUMENTOS_MR}")

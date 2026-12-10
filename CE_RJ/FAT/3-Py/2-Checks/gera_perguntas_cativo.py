@@ -5,7 +5,7 @@
 # P x Q, for the billing team to answer. Source: the document-level reference of
 # `3-Py/2-Checks/pxq_cativo_documento.py` (`base_documento_<UF>_<ref>.parquet`) plus the SCEE fields of the
 # GD documents of the document-level base (`src/CAT/<UF>_cativo_<ref>_documento.parquet`, subset "1_gd",
-# built by `3-Py/1-Entrega/prepara_base_cativo.py`).
+# built by `3-Py/1-Entrega/03_prepara_base_cativo.py`).
 
 # %%
 import os

@@ -1,6 +1,6 @@
 """Management report (Informe de Gestão) of CE and RJ: reading and check of the P x Q outputs.
 
-Used by the free-customer notebook (Abertura_PxQ.ipynb) and by the captive script (pxq_cativo.py), so the two
+Used by the free-customer notebook (02_Abertura_PxQ_livres.ipynb) and by the captive script (04_pxq_cativo.py), so the two
 processes compare with the report in the same way.
 
 Particularities of the reports (they are not standardized between CE and RJ):

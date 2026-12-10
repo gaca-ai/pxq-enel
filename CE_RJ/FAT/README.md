@@ -30,7 +30,7 @@ Valores monetários em milhões de reais (MR$), energia em MWh e demanda em MW.
 | Refaturamento | Tarifa do mês | Base sem data da fatura original: vigência identificada pela tarifa implícita; sem identificação, mês anterior e lista de exceções (paliativo, `sessions.md`) |
 | Lista de exceções | — | Arquivo mensal por processo (`excecoes_livres_<UF>_<ref>.xlsx`, `excecoes_cativo_<UF>_<ref>.xlsx`), mesmo formato: aba `Leia-me` (abas, tipos de inferência e o catálogo das inferências do processo), aba `Resumo`, aba `Docs 2a passada` (só o que gera 2ª passada) e aba `Inferências` (só as inferências a confirmar com o faturamento); códigos SAMP pela descrição do de-para. Inferências que explicam a receita ficam abertas no P × Q, na coluna `Inferência` |
 | Não tarifáveis | Linhas do BW por código | Colunas da base: ultrapassagem e energia reativa explícita (só no SD) em UD/ER, bandeira, ICMS, PIS e COFINS; a base SAMP não traz energia reativa. A receita é a soma das colunas, nos livres e nos cativos; o total faturado não entra (só informado, até as faturas explicarem a diferença: P16 e P28) |
-| Saídas | `pxq_<ref>.xlsx` e `PxQ_regulacao_<ref>.xlsx` | Parquet por processo em `1-Entrega/parquet/<UF>_<ref>/` (`livres_<tabela>`, `cativo_<tabela>`), com as colunas de SP e as mesmas colunas nos dois processos: componentes, componentes_be, familias, nao_tarifaveis, regulacao, regulacao_mr (formato do Mercado Receita), conferencia_informe e controle. O Excel sai na consolidação (`consolida_pxq.py`), com livres e cativos do mês processados: `pxq_<UF>_<ref>.xlsx`, `PxQ_regulacao_<UF>_<ref>.xlsx` e `receita_faturada_<UF>_<ref>.xlsx` (layout Receita Faturada de SP) |
+| Saídas | `pxq_<ref>.xlsx` e `PxQ_regulacao_<ref>.xlsx` | Parquet por processo em `1-Entrega/parquet/<UF>_<ref>/` (`livres_<tabela>`, `cativo_<tabela>`), com as colunas de SP e as mesmas colunas nos dois processos: componentes, componentes_be, familias, nao_tarifaveis, regulacao, regulacao_mr (formato do Mercado Receita), conferencia_informe e controle. O Excel sai na consolidação (`05_consolida_pxq.py`), com livres e cativos do mês processados: `pxq_<UF>_<ref>.xlsx`, `PxQ_regulacao_<UF>_<ref>.xlsx` e `receita_faturada_<UF>_<ref>.xlsx` (layout Receita Faturada de SP) |
 
 ## 1. Objetivo
 
@@ -55,8 +55,7 @@ p_x_q/
     │   ├── README.md             este documento
     │   ├── sessions.md           diário: milestones, pendências e decisões
     │   ├── 1-Entrega/
-    │   │   ├── Abertura_PxQ.ipynb
-    │   │   ├── procedimentos/PROCEDIMENTO_PXQ.md
+        │   │   ├── procedimentos/PROCEDIMENTO_PXQ.md
     │   │   ├── parquet/<UF>_<ref>/  saídas do mês (livres_<tabela>, cativo_<tabela>)
     │   │   ├── pxq/, pxq_regulacao/, receita_faturada/  Excel da consolidação do mês
     │   ├── 2-Checks/
@@ -67,9 +66,13 @@ p_x_q/
     │   ├── 3-Py/
     │   │   ├── lib/              informe_gestao.py (Informe de Gestão), inferencias.py (catálogo), de_para_samp.py
     │   │   ├── README_py.md      inventário do código de SP reaproveitável
-    │   │   ├── 1-Entrega/        prepara_base_livres.py (entregas -> base por mês), prepara_base_cativo.py
-    │   │   │                     (base -> 2 parquets), pxq_cativo.py (P × Q dos cativos),
-    │   │   │                     consolida_pxq.py (parquet -> Excel)
+    │   │   ├── 1-Entrega/        geração do P × Q, na ordem de execução:
+    │   │   │                     01_prepara_base_livres.py (entregas -> base por mês)
+    │   │   │                     02_Abertura_PxQ_livres.ipynb (P × Q dos livres e geradoras)
+    │   │   │                     03_prepara_base_cativo.py (base -> 2 parquets)
+    │   │   │                     04_pxq_cativo.py (P × Q dos cativos)
+    │   │   │                     05_consolida_pxq.py (parquet -> Excel do mês)
+    │   │   │                     06_relatorio_por_fatura.py (P × Q fatura a fatura e conciliação)
     │   │   └── 2-Checks/         pxq_cativo_documento.py, classifica_gd.py, extrai_docs_excecao.py, resumo_livres_meses.py
     │   ├── tbl/                  tabelas do processo
     │   └── src/                  arquivos de origem (fora do Git)
@@ -85,20 +88,20 @@ p_x_q/
 |---|---|
 | `common/3-Py/extrai_pcat.py` | Lê os PCATs e os dados abertos da ANEEL de RJ, CE e SP e grava a tabela única de tarifas, uma linha por distribuidora, vigência, camada e chave |
 | `common/tbl/tarifas/tarifa_long.csv` | Tabela de tarifas usada pelo notebook (e pela RNF de CE e RJ) |
-| `1-Entrega/Abertura_PxQ.ipynb` | Abertura do faturamento: leitura, chave, tarifa, blocos 1 e 2, conferências e saídas |
+| `3-Py/1-Entrega/02_Abertura_PxQ_livres.ipynb` | Abertura do faturamento: leitura, chave, tarifa, blocos 1 e 2, conferências e saídas |
 | `1-Entrega/parquet/<UF>_<ref>/livres_<tabela>.parquet` | Saídas dos livres: componentes, componentes_be, familias, nao_tarifaveis, regulacao, regulacao_mr, conferencia_informe, controle |
 | `1-Entrega/parquet/<UF>_<ref>/cativo_<tabela>.parquet` | Saídas dos cativos, mesmas tabelas e colunas |
 | `3-Py/lib/informe_gestao.py` | Localiza o Informe de Gestão do mês (nomes diferentes no CE e no RJ), lê as tabelas pelo título e confere energia e receita |
 | `3-Py/lib/inferencias.py` | Catálogo das inferências (tipo, significado, como é identificada); alimenta a aba `Leia-me` das listas de exceções e confere as inferências de cada execução |
 | `3-Py/lib/de_para_samp.py` | Descrição dos códigos SAMP (`src/de-para_samp/de_para_samp.xlsx`) para as listas de exceções |
-| `3-Py/1-Entrega/consolida_pxq.py` | Consolidação do mês: `pxq_<UF>_<ref>.xlsx`, `PxQ_regulacao_<UF>_<ref>.xlsx` e `receita_faturada_<UF>_<ref>.xlsx`; bloqueia o mês incompleto ou com conferência falhando |
+| `3-Py/1-Entrega/05_consolida_pxq.py` | Consolidação do mês: `pxq_<UF>_<ref>.xlsx`, `PxQ_regulacao_<UF>_<ref>.xlsx` e `receita_faturada_<UF>_<ref>.xlsx`; bloqueia o mês incompleto ou com conferência falhando |
 | `common/tbl/modelo/De-Para_Modelo_PyC_sugerido.xlsx` | Modelo do layout Receita Faturada (cópia do de SP, com a linha GERAÇÃO / E); o original ao lado |
 | `3-Py/2-Checks/extrai_docs_excecao.py` | Documentos de um motivo da lista de exceções dos cativos com todas as colunas da base, a descrição dos códigos e o resultado do P × Q (`2-Checks/gd/docs_<motivo>_<UF>_<ref>.xlsx`) |
 | `tbl/de_para_pxq_mr.csv` | De-para item do P × Q -> colunas do Mercado Receita (copiado de SP) |
 | `3-Py/readme/tabelas_readme.ipynb` | Gera as tabelas da seção 5 do README (`2-Checks/tabelas_readme/tabelas_readme_<UF>.md` e `.xlsx`) |
 | `2-Checks/lista_excecoes/excecoes_<livres|cativo>_<UF>_<ref>.xlsx` | Documentos que geram 2ª passada e inferências a confirmar, para o faturamento |
 | `src/LV/*.xlsx` | Base SAMP LV de livres e geradoras, em qualquer formato de entrega: um arquivo por mês (`<MM>.<AAAA>_SAMP_<UF> LV.XLSX`) ou vários meses num arquivo, uma aba por mês (`<UF> LV jan26 a set26.xlsx`, abas `<mmm><aa>`) |
-| `3-Py/1-Entrega/prepara_base_livres.py` | Padroniza as entregas da base SAMP LV numa base por distribuidora e mês (`src/LV/padronizado/LV_<UF>_<ref>.parquet`), lida pelo notebook: nomes das colunas (prefixo e nomes técnicos do SAP), colunas fora do layout descartadas, aba cujo mês não bate com as datas dos documentos bloqueada; resumo em `src/LV/padronizado/preparacao_resumo.csv` |
+| `3-Py/1-Entrega/01_prepara_base_livres.py` | Padroniza as entregas da base SAMP LV numa base por distribuidora e mês (`src/LV/padronizado/LV_<UF>_<ref>.parquet`), lida pelo notebook: nomes das colunas (prefixo e nomes técnicos do SAP), colunas fora do layout descartadas, aba cujo mês não bate com as datas dos documentos bloqueada; resumo em `src/LV/padronizado/preparacao_resumo.csv` |
 | `3-Py/2-Checks/resumo_livres_meses.py` | Quadro (a) a (i) dos livres mês a mês (`2-Checks/proporcional/resumo_livres.csv`) |
 | `2-Checks/proporcional/` | Teste das regras da tarifa proporcional dos livres (03/12/2026): `comparacao_2a_passada.csv` (calendário, mês civil anterior, régua por subgrupo e ciclo pela data do documento) e o resumo anual pela regra antiga |
 | `src/SD/SD <UF> *.xlsx` | `[RJ]` SD da Elektro, uma aba por mês (`<mmm><aa>`); o arquivo é procurado pela distribuidora no nome. `[CE]` não há |
@@ -107,8 +110,8 @@ p_x_q/
 | `src/CAT/*.csv`, `src/CAT/*.zip` | Base SAMP de documentos dos cativos do mês, csv ou zip com um csv; localizada pela distribuidora e pelo mês no nome, em qualquer padrão (`<UF>_FAT_Cativo_<AAAA>.<MM>.csv`, `<UF>_<AAAAMM>_SAMP_M_DT_*.zip`), ou o zip mais recente da TI (`bt_br<uf>_zisu_t_samp_m_dt_*.zip`); decimal com vírgula ou ponto, detectado |
 | `src/CAT/<UF>_cativo_<ref>_documento.parquet` | Cativos dos subconjuntos 1 a 6, documento a documento, todas as colunas (seção 4.1) |
 | `src/CAT/<UF>_cativo_<ref>_demais_bt_agrupado.parquet` | Demais cativos BT (subconjunto 7), somados por tipo de arquivo, classe, modalidade, subgrupo e data (seção 4.1) |
-| `3-Py/1-Entrega/prepara_base_cativo.py` | Separa a base dos cativos do mês nos 2 parquets acima |
-| `3-Py/1-Entrega/pxq_cativo.py` | P × Q dos cativos; saídas em parquet no layout dos livres (`1-Entrega/parquet/<UF>_<ref>/`) e exceções em Excel |
+| `3-Py/1-Entrega/03_prepara_base_cativo.py` | Separa a base dos cativos do mês nos 2 parquets acima |
+| `3-Py/1-Entrega/04_pxq_cativo.py` | P × Q dos cativos; saídas em parquet no layout dos livres (`1-Entrega/parquet/<UF>_<ref>/`) e exceções em Excel |
 | `3-Py/2-Checks/pxq_cativo_documento.py` | P × Q dos cativos documento a documento e simulação da extração agrupada (referência de desenvolvimento, não entregável) |
 | `3-Py/2-Checks/classifica_gd.py` | Classificação suspeita da GD (GD I, II e III) pela receita, para a área de faturamento |
 | `3-Py/2-Checks/gera_perguntas_cativo.py` | Gera `2-Checks/lista_excecoes/perguntas_cativo_<UF>_<ref>.xlsx`: os documentos de cada pergunta sobre o não explicado dos cativos, uma aba por pergunta |
@@ -119,13 +122,13 @@ p_x_q/
 1. Gravar a base SAMP LV do mês em `src/LV`, o Informe de Gestão em `2-Checks/Informe_Gestao` e, no RJ, a aba do
    mês no SD (`src/SD`), o arquivo da TE das permissionárias (`src/TE_PERMISSIONARIAS`) e, quando vier, o
    cadastro de clientes (`src/cadastro`), com o nome padrão.
-2. Rodar `3-Py/1-Entrega/prepara_base_livres.py` (padroniza a base SAMP LV do mês) e, no notebook, ajustar
+2. Rodar `3-Py/1-Entrega/01_prepara_base_livres.py` (padroniza a base SAMP LV do mês) e, no notebook, ajustar
    `DISTRIBUIDORA` e `REFERENCIA` (Passo 0).
 3. Rodar o notebook inteiro e verificar que o Passo 10 termina com "TODAS AS CONFERENCIAS OK" e o total do
    Informe de Gestão fecha (energia e receita).
-4. Cativos: rodar `3-Py/1-Entrega/prepara_base_cativo.py` e `pxq_cativo.py` (`PXQ_UF`, `PXQ_REF`) e verificar
+4. Cativos: rodar `3-Py/1-Entrega/03_prepara_base_cativo.py` e `04_pxq_cativo.py` (`PXQ_UF`, `PXQ_REF`) e verificar
    "TODAS AS CONFERENCIAS OK".
-5. Rodar `3-Py/1-Entrega/consolida_pxq.py <UF> <AAAA-MM>` (Excel do mês; bloqueia se faltar algum processo).
+5. Rodar `3-Py/1-Entrega/05_consolida_pxq.py <UF> <AAAA-MM>` (Excel do mês; bloqueia se faltar algum processo).
 6. Enviar as listas de exceções do mês ao faturamento.
 7. A cada nova vigência tarifária: incluir o PCAT em `src/PCAT`, a vigência em `common/3-Py/extrai_pcat.py`
    e rodar o script.
@@ -170,12 +173,12 @@ III).
 
 ## 4. Implementação
 
-O notebook `Abertura_PxQ.ipynb` segue os passos de SP, com três passos novos (4b, 4c e 7b):
+O notebook `02_Abertura_PxQ_livres.ipynb` segue os passos de SP, com três passos novos (4b, 4c e 7b):
 
 | Passo | O que faz |
 |---|---|
 | 0 | Parâmetros: distribuidora, mês, tolerâncias da conferência de desconto |
-| 1 | Lê a base SAMP LV padronizada (`prepara_base_livres.py`), retira a TE das permissionárias, lê o arquivo da TE e o SD (opcionais) e confere a energia com o Informe de Gestão |
+| 1 | Lê a base SAMP LV padronizada (`01_prepara_base_livres.py`), retira a TE das permissionárias, lê o arquivo da TE e o SD (opcionais) e confere a energia com o Informe de Gestão |
 | 2 | Desdobra cada documento em linhas por grandeza; separa tarifável (energia e demanda) de não tarifável (ultrapassagem, energia reativa do SD, bandeira, ICMS, PIS, COFINS); receita da base = soma das colunas, sem o `TOTAL_FAT` |
 | 3 | Monta a chave tarifária a partir da categoria tarifária e da coluna; classe pela subclasse |
 | 4 | Tarifa do mês de consumo (mês civil anterior ao mês contábil), da tabela comum de tarifas |
@@ -192,7 +195,7 @@ O notebook `Abertura_PxQ.ipynb` segue os passos de SP, com três passos novos (4
 
 Os cativos (base SAMP de documentos) têm scripts próprios, separados do notebook dos livres (decisão de
 29/11/2026). A base é dividida em subconjuntos, cada um tratado com uma meta própria; cada documento cai no
-primeiro em que se encaixa (`3-Py/1-Entrega/prepara_base_cativo.py`; subconjuntos 1 a 6 documento a documento,
+primeiro em que se encaixa (`3-Py/1-Entrega/03_prepara_base_cativo.py`; subconjuntos 1 a 6 documento a documento,
 7 agrupado):
 
 | # | Subconjunto | Critério |
@@ -239,7 +242,7 @@ Decisões e pendências em [`sessions.md`](sessions.md).
 ### 5.1 Do valor pela tarifa ao valor faturado
 
 Livres, geradoras, SD, TE das permissionárias e cativos juntos, uma tabela por distribuidora e uma coluna por mês.
-Gerado por `3-Py/1-Entrega/consolida_pxq.py` (aba `Resumo` do `pxq_<UF>_<ref>.xlsx`, que também abre livres e
+Gerado por `3-Py/1-Entrega/05_consolida_pxq.py` (aba `Resumo` do `pxq_<UF>_<ref>.xlsx`, que também abre livres e
 cativos). (d') é o desconto de irrigação e aquicultura no horário reservado (cativos). Nos cativos, (i) soma o
 módulo da 2ª passada por grupo do P × Q, não por documento: é um piso da 2ª passada bruta.
 

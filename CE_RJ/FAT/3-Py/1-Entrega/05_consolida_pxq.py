@@ -1,7 +1,7 @@
 # %% [markdown]
 # ## Consolidacao do P x Q de CE e RJ: parquet -> Excel
 #
-# Junta as saidas em parquet dos livres (notebook `Abertura_PxQ.ipynb`) e dos cativos (`pxq_cativo.py`) de uma
+# Junta as saidas em parquet dos livres (notebook `02_Abertura_PxQ_livres.ipynb`) e dos cativos (`04_pxq_cativo.py`) de uma
 # distribuidora e um mes e gera os mesmos produtos de SP:
 #
 # | Arquivo | Conteudo |
@@ -28,7 +28,7 @@
 # - refaturamento (REFAT, REFAT estorno e REFAT conta nova) na grade REFAT; nao ha CNR na base SAMP;
 # - sem calendario de leitura (a base SAMP nao traz o lote).
 #
-# Uso: `python consolida_pxq.py <UF> <AAAA-MM>` (ou variaveis PXQ_UF e PXQ_REF).
+# Uso: `python 05_consolida_pxq.py <UF> <AAAA-MM>` (ou variaveis PXQ_UF e PXQ_REF).
 
 # %%
 import copy
@@ -59,8 +59,8 @@ DIR_RF = BASE / "1-Entrega" / "receita_faturada"
 # Receita Faturada model shared by all distributors (copy of SP's suggested model, with the GERACAO / E row)
 ARQ_MODELO = ROOT / "common" / "tbl" / "modelo" / "De-Para_Modelo_PyC_sugerido.xlsx"
 
-PROCESSOS = {"livres": "Livres e geradoras (1-Entrega/Abertura_PxQ.ipynb)",
-             "cativo": "Cativos (3-Py/1-Entrega/pxq_cativo.py)"}
+PROCESSOS = {"livres": "Livres e geradoras (3-Py/1-Entrega/02_Abertura_PxQ_livres.ipynb)",
+             "cativo": "Cativos (3-Py/1-Entrega/04_pxq_cativo.py)"}
 TABELAS = ["componentes", "componentes_be", "familias", "nao_tarifaveis", "regulacao", "regulacao_mr",
            "conferencia_informe", "controle"]
 JANELA_EXECUCAO_MIN = 60          # tables of one process must come from the same run (minutes before controle)

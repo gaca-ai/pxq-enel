@@ -2,7 +2,7 @@
 # # Base dos cativos (SAMP de documentos): preparacao para o P x Q
 #
 # Le a base original do mes (`zisu_t_samp_m_dt`, csv ou zip) em blocos e grava duas bases em parquet
-# (decisao de 01/12/2026), usadas pelo `pxq_cativo.py`:
+# (decisao de 01/12/2026), usadas pelo `04_pxq_cativo.py`:
 #
 # | Base | Conteudo | Arquivo |
 # |---|---|---|
@@ -23,7 +23,7 @@
 #
 # Tipos de arquivo 05, 06 e 07 ficam fora (livres, ja na base SAMP LV, e outros). No agrupado, as tarifas
 # aplicadas (`tarifa_*`) nao sao somadas (sao receita / quantidade) e `quantidade` vira a soma de consumidores.
-# Converter em notebook, se necessario: `jupytext --to ipynb prepara_base_cativo.py`.
+# Converter em notebook, se necessario: `jupytext --to ipynb 03_prepara_base_cativo.py`.
 
 # %% Parametros
 import io

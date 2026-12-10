@@ -1,5 +1,5 @@
 """Catalog of the inferences of the P x Q (free customers and captive), shared by the notebook of the livres
-and pxq_cativo.py. It feeds the "Leia-me" sheet of the exception lists; the procedure (PROCEDIMENTO_PXQ.md,
+and 04_pxq_cativo.py. It feeds the "Leia-me" sheet of the exception lists; the procedure (PROCEDIMENTO_PXQ.md,
 section "Inferências") carries the same text.
 
 An inference explains the revenue of a bill with information the base does not carry. Two types:
