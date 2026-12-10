@@ -107,9 +107,10 @@ p_x_q/
 | `src/SD/SD <UF> *.xlsx` | `[RJ]` SD da Elektro, uma aba por mês (`<mmm><aa>`); o arquivo é procurado pela distribuidora no nome. `[CE]` não há |
 | `src/TE_PERMISSIONARIAS/<AAAAMM>_TE_<UF>_permissionarias*.xlsx` | `[RJ]` TE da energia comprada pelas permissionárias, do mês |
 | `src/cadastro/SAMP_Arquivos_Cadastro_Permissionarias_e_Geradoras_<UF>_<AAMM>.csv` | `[RJ]` Cadastro de permissionárias, distribuidoras e geradoras por conta contrato; só identifica os clientes (opcional) |
-| `src/CAT/*.csv`, `src/CAT/*.zip` | Base SAMP de documentos dos cativos do mês, csv ou zip com um csv; localizada pela distribuidora e pelo mês no nome, em qualquer padrão (`<UF>_FAT_Cativo_<AAAA>.<MM>.csv`, `<UF>_<AAAAMM>_SAMP_M_DT_*.zip`), ou o zip mais recente da TI (`bt_br<uf>_zisu_t_samp_m_dt_*.zip`); decimal com vírgula ou ponto, detectado |
-| `src/CAT/<UF>_cativo_<ref>_documento.parquet` | Cativos dos subconjuntos 1 a 6, documento a documento, todas as colunas (seção 4.1) |
-| `src/CAT/<UF>_cativo_<ref>_demais_bt_agrupado.parquet` | Demais cativos BT (subconjunto 7), somados por tipo de arquivo, classe, modalidade, subgrupo e data (seção 4.1) |
+| `src/CAT/entrada/*.csv`, `src/CAT/entrada/*.zip` | Base SAMP de documentos dos cativos do mês, csv ou zip com um csv; localizada pela distribuidora e pelo mês no nome, em qualquer padrão (`<UF>_FAT_Cativo_<AAAA>.<MM>.csv`, `<UF>_<AAAAMM>_SAMP_M_DT_*.zip`), ou o zip mais recente da TI (`bt_br<uf>_zisu_t_samp_m_dt_*.zip`); decimal com vírgula ou ponto, detectado |
+| `src/CAT/parquet/<UF>_cativo_<ref>_documento.parquet` | Cativos dos subconjuntos 1 a 6, documento a documento, todas as colunas (seção 4.1) |
+| `src/CAT/parquet/<UF>_cativo_<ref>_demais_bt_agrupado.parquet` | Demais cativos BT (subconjunto 7), somados por tipo de arquivo, classe, modalidade, subgrupo e data (seção 4.1) |
+| `src/CAT/outros/<UF>_cativo_<ref>_preparacao_resumo.csv` | Contagem de documentos e `total_fat` por subconjunto da última preparação |
 | `3-Py/1-Entrega/03_prepara_base_cativo.py` | Separa a base dos cativos do mês nos 2 parquets acima |
 | `3-Py/1-Entrega/04_pxq_cativo.py` | P × Q dos cativos; saídas em parquet no layout dos livres (`1-Entrega/parquet/<UF>_<ref>/`) e exceções em Excel |
 | `3-Py/2-Checks/pxq_cativo_documento.py` | P × Q dos cativos documento a documento e simulação da extração agrupada (referência de desenvolvimento, não entregável) |

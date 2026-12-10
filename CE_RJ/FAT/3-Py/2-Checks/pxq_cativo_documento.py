@@ -34,8 +34,8 @@ UF = "RJ"
 REF = "2026-10"                                   # accounting month (AAAA-MM)
 
 FAT = ROOT / "CE_RJ" / "FAT"
-ARQ_BASE_CSV = FAT / "src" / "CAT" / f"{UF}_FAT_Cativo_{REF[:4]}.{REF[5:]}.csv"
-ARQ_BASE_PARQUET = FAT / "src" / "CAT" / f"{UF}_FAT_Cativo_{REF[:4]}.{REF[5:]}.parquet"   # cache of the csv
+ARQ_BASE_CSV = FAT / "src" / "CAT" / "entrada" / f"{UF}_FAT_Cativo_{REF[:4]}.{REF[5:]}.csv"
+ARQ_BASE_PARQUET = FAT / "src" / "CAT" / "parquet" / f"{UF}_FAT_Cativo_{REF[:4]}.{REF[5:]}.parquet"   # cache of the csv
 ARQ_TARIFA_LONG = ROOT / "common" / "tbl" / "tarifas" / "tarifa_long.csv"
 DIR_SAIDA = FAT / "2-Checks" / "pxq_cativo_documento"
 

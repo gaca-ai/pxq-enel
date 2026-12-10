@@ -23,7 +23,7 @@ import pandas as pd
 ROOT = Path(os.environ.get("PXQ_ROOT", r"C:\python_projects\claude\p_x_q"))
 UF, REF, VIGENCIA = "RJ", "2026-10", "2026"
 FAT = ROOT / "CE_RJ" / "FAT"
-ARQ_BASE_CSV = FAT / "src" / "CAT" / f"{UF}_FAT_Cativo_{REF[:4]}.{REF[5:]}.csv"
+ARQ_BASE_CSV = FAT / "src" / "CAT" / "entrada" / f"{UF}_FAT_Cativo_{REF[:4]}.{REF[5:]}.csv"
 ARQ_TARIFA_LONG = ROOT / "common" / "tbl" / "tarifas" / "tarifa_long.csv"
 ARQ_SAIDA = FAT / "2-Checks" / "gd" / f"classificacao_gd_{UF}_{REF}.xlsx"
 

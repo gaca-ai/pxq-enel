@@ -6,8 +6,8 @@
 #
 # | Base | Conteudo | Arquivo |
 # |---|---|---|
-# | Documento a documento | Subconjuntos 1 a 6 (GD, refaturamento, AT, baixa renda, consumo proprio, sem grandeza tarifavel), uma linha por documento, todas as colunas originais | `src/CAT/<UF>_cativo_<ref>_documento.parquet` |
-# | Demais BT agrupado | Subconjunto 7, somado por tipo de arquivo, classe, modalidade, subgrupo e data do documento | `src/CAT/<UF>_cativo_<ref>_demais_bt_agrupado.parquet` |
+# | Documento a documento | Subconjuntos 1 a 6 (GD, refaturamento, AT, baixa renda, consumo proprio, sem grandeza tarifavel), uma linha por documento, todas as colunas originais | `src/CAT/parquet/<UF>_cativo_<ref>_documento.parquet` |
+# | Demais BT agrupado | Subconjunto 7, somado por tipo de arquivo, classe, modalidade, subgrupo e data do documento | `src/CAT/parquet/<UF>_cativo_<ref>_demais_bt_agrupado.parquet` |
 #
 # Cada documento cai no primeiro subconjunto em que se encaixa:
 #
@@ -44,14 +44,17 @@ REF = os.environ.get("PXQ_REF", "2026-10")        # accounting month (AAAA-MM)
 
 FAT = ROOT / "CE_RJ" / "FAT"
 DIR_CAT = FAT / "src" / "CAT"
+DIR_ENTRADA = DIR_CAT / "entrada"                 # original csv / zip of the month
+DIR_PARQUET = DIR_CAT / "parquet"                 # working parquets (outputs of this script)
+DIR_OUTROS = DIR_CAT / "outros"                   # other files (preparation summary)
 # original base (csv, or a zip with one csv inside), whatever the name pattern of the delivery: a file with the
 # distributor (CE or RJ as a separate token) and the month (AAAAMM, AAAA.MM or AAAA-MM) in the name, e.g.
 # "RJ_FAT_Cativo_2026.10.csv" or "RJ_202608_SAMP_M_DT_Redsfhit.zip"; without one, the most recent IT zip
 # "bt_br<uf>_zisu_t_samp_m_dt_*.zip" (no month in the name). The month is always checked against data_yyyymm
 PADRAO_ZIP = f"bt_br{UF.lower()}_zisu_t_samp_m_dt_*.zip"
-ARQ_DOC = DIR_CAT / f"{UF}_cativo_{REF}_documento.parquet"
-ARQ_AGR = DIR_CAT / f"{UF}_cativo_{REF}_demais_bt_agrupado.parquet"
-ARQ_RESUMO = DIR_CAT / f"{UF}_cativo_{REF}_preparacao_resumo.csv"
+ARQ_DOC = DIR_PARQUET / f"{UF}_cativo_{REF}_documento.parquet"
+ARQ_AGR = DIR_PARQUET / f"{UF}_cativo_{REF}_demais_bt_agrupado.parquet"
+ARQ_RESUMO = DIR_OUTROS / f"{UF}_cativo_{REF}_preparacao_resumo.csv"
 CHUNK = 300_000                                   # csv rows per block (memory)
 
 TIPOS_EXCLUIDOS = {"05", "06", "07"}
@@ -76,15 +79,15 @@ def arquivo_base():
     """Original base of the month: a csv / zip with distributor and month in the name, or the most recent IT zip."""
     mes = re.compile(rf"{REF[:4]}[.\-]?{REF[5:]}(?!\d)")
     uf = re.compile(rf"(?<![A-Z]){UF}(?![A-Z])")
-    nomeados = [a for a in DIR_CAT.iterdir() if a.suffix.lower() in (".csv", ".zip")
-                and uf.search(a.name.upper()) and mes.search(a.name)]
+    nomeados = [a for a in DIR_ENTRADA.iterdir() if a.suffix.lower() in (".csv", ".zip")
+                and uf.search(a.name.upper()) and mes.search(a.name) and "preparacao_resumo" not in a.name]
     if nomeados:
         if len(nomeados) > 1:
             print(f"ATENCAO: {len(nomeados)} bases de {UF} {REF}: {[a.name for a in nomeados]}; usada a mais recente")
         return max(nomeados, key=lambda a: a.stat().st_mtime)
-    zips = sorted(DIR_CAT.glob(PADRAO_ZIP), key=lambda a: a.stat().st_mtime)
+    zips = sorted(DIR_ENTRADA.glob(PADRAO_ZIP), key=lambda a: a.stat().st_mtime)
     if not zips:
-        raise FileNotFoundError(f"base dos cativos de {UF} {REF} nao encontrada em {DIR_CAT}")
+        raise FileNotFoundError(f"base dos cativos de {UF} {REF} nao encontrada em {DIR_ENTRADA}")
     return zips[-1]
 
 

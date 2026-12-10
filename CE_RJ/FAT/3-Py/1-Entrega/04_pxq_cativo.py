@@ -2,9 +2,9 @@
 # # P x Q dos cativos (CE e RJ) - base SAMP de documentos
 #
 # Valoriza a base dos cativos preparada pelo `03_prepara_base_cativo.py` (rodar antes, uma vez por mes):
-# - `src/CAT/<UF>_cativo_<ref>_documento.parquet`: GD, refaturamento, AT, baixa renda, consumo proprio e
+# - `src/CAT/parquet/<UF>_cativo_<ref>_documento.parquet`: GD, refaturamento, AT, baixa renda, consumo proprio e
 #   sem grandeza tarifavel, uma linha por documento;
-# - `src/CAT/<UF>_cativo_<ref>_demais_bt_agrupado.parquet`: demais BT, somado por tipo de arquivo, classe,
+# - `src/CAT/parquet/<UF>_cativo_<ref>_demais_bt_agrupado.parquet`: demais BT, somado por tipo de arquivo, classe,
 #   modalidade, subgrupo e data do documento.
 #
 # A logica e a do script de desenvolvimento `2-Checks/pxq_cativo_documento.py` (cenario agrupado), sem
@@ -63,8 +63,8 @@ UF = os.environ.get("PXQ_UF", "CE")               # CE or RJ
 REF = os.environ.get("PXQ_REF", "2026-10")        # accounting month (AAAA-MM)
 
 FAT = ROOT / "CE_RJ" / "FAT"
-ARQ_DOC = FAT / "src" / "CAT" / f"{UF}_cativo_{REF}_documento.parquet"
-ARQ_AGR = FAT / "src" / "CAT" / f"{UF}_cativo_{REF}_demais_bt_agrupado.parquet"
+ARQ_DOC = FAT / "src" / "CAT" / "parquet" / f"{UF}_cativo_{REF}_documento.parquet"
+ARQ_AGR = FAT / "src" / "CAT" / "parquet" / f"{UF}_cativo_{REF}_demais_bt_agrupado.parquet"
 ARQ_TARIFA_LONG = ROOT / "common" / "tbl" / "tarifas" / "tarifa_long.csv"
 ARQ_DE_PARA_SAMP = FAT / "src" / "de-para_samp" / "de_para_samp.xlsx"   # code descriptions for the lists
 # PxQ item -> Mercado Receita columns (copied from SP, SP/BW/3-Py/2-Checks/gera_de_para_regulacao_MR.py)

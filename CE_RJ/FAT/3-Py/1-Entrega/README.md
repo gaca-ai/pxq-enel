@@ -6,7 +6,7 @@ Rodar na ordem abaixo, um mês e uma distribuidora por vez. Cada passo lê o que
 |---|---|---|---|---|
 | 01 | `01_prepara_base_livres.py` | Padroniza a base SAMP LV recebida (um arquivo por mês ou uma aba por mês) | `src/LV/*.xlsx` | `src/LV/padronizado/LV_<UF>_<AAAA-MM>.parquet` |
 | 02 | `02_Abertura_PxQ_livres.ipynb` | P × Q dos livres e geradoras (Parte I), por grupo e por fatura | Base padronizada do passo 01, tarifas, Informe de Gestão, SD e TE das permissionárias | `1-Entrega/parquet/<UF>_<AAAA-MM>/livres_*.parquet` e lista de exceções dos livres |
-| 03 | `03_prepara_base_cativo.py` | Separa a base dos cativos do mês nos 2 parquets | `src/CAT/` | `src/CAT/` (2 parquets) |
+| 03 | `03_prepara_base_cativo.py` | Separa a base dos cativos do mês nos 2 parquets | `src/CAT/entrada/` | `src/CAT/parquet/` (2 parquets) |
 | 04 | `04_pxq_cativo.py` | P × Q dos cativos, por grupo e por fatura | Parquets do passo 03, tarifas, Informe de Gestão | `1-Entrega/parquet/<UF>_<AAAA-MM>/cativo_*.parquet`, `cativos_por_fatura_mr.parquet` e lista de exceções dos cativos |
 | 05 | `05_consolida_pxq.py` | Junta livres e cativos no Excel do mês; bloqueia se faltar um processo ou se uma conferência falhar | Saídas dos passos 02 e 04 | `1-Entrega/pxq/`, `1-Entrega/pxq_regulacao/`, `1-Entrega/receita_faturada/` |
 | 06 | `06_relatorio_por_fatura.py` | P × Q fatura a fatura (livres e cativos) e conciliação com o consolidado | `livres_por_fatura_mr.parquet` e `cativos_por_fatura_mr.parquet` | `1-Entrega/pxq_por_fatura/` |

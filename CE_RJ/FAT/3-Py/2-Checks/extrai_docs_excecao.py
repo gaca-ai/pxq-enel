@@ -23,7 +23,7 @@ sys.path.insert(0, str(FAT / "3-Py" / "lib"))
 import de_para_samp  # noqa: E402
 
 ARQ_EXCECOES = FAT / "2-Checks" / "lista_excecoes" / f"excecoes_cativo_{UF}_{REF}.xlsx"
-ARQ_DOC = FAT / "src" / "CAT" / f"{UF}_cativo_{REF}_documento.parquet"
+ARQ_DOC = FAT / "src" / "CAT" / "parquet" / f"{UF}_cativo_{REF}_documento.parquet"
 ARQ_TARIFA_LONG = ROOT / "common" / "tbl" / "tarifas" / "tarifa_long.csv"
 DP = de_para_samp.le(FAT / "src" / "de-para_samp" / "de_para_samp.xlsx")
 nome = re.sub(r"[^a-z0-9]+", "_", MOTIVO.lower()).strip("_")[:40]

@@ -4,7 +4,7 @@
 # Lists, one sheet per question, the documents behind each part of the unexplained revenue of the captive
 # P x Q, for the billing team to answer. Source: the document-level reference of
 # `3-Py/2-Checks/pxq_cativo_documento.py` (`base_documento_<UF>_<ref>.parquet`) plus the SCEE fields of the
-# GD documents of the document-level base (`src/CAT/<UF>_cativo_<ref>_documento.parquet`, subset "1_gd",
+# GD documents of the document-level base (`src/CAT/parquet/<UF>_cativo_<ref>_documento.parquet`, subset "1_gd",
 # built by `3-Py/1-Entrega/03_prepara_base_cativo.py`).
 
 # %%
@@ -20,7 +20,7 @@ ROOT = Path(os.environ.get("PXQ_ROOT", r"C:\python_projects\claude\p_x_q"))
 UF, REF = "RJ", "2026-10"
 FAT = ROOT / "CE_RJ" / "FAT"
 ARQ_BASE = FAT / "2-Checks" / "pxq_cativo_documento" / f"base_documento_{UF}_{REF}.parquet"
-ARQ_DOC = FAT / "src" / "CAT" / f"{UF}_cativo_{REF}_documento.parquet"
+ARQ_DOC = FAT / "src" / "CAT" / "parquet" / f"{UF}_cativo_{REF}_documento.parquet"
 SAIDA = FAT / "2-Checks" / "lista_excecoes" / f"perguntas_cativo_{UF}_{REF}.xlsx"
 MR = 1e6
 
