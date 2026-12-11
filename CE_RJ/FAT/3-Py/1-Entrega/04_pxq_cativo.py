@@ -8,7 +8,9 @@
 #   modalidade, subgrupo e data do documento;
 # - `src/CAT/parquet/<UF>_cativo_<ref>_cnr.parquet`: documentos de CNR (consumo nao registrado, TOI), fora da
 #   valorizacao pela tarifa, do ajuste da Tarifa Social e da 2a passada: a receita vai para a linha "CNR"
-#   (tipo de faturamento CNR) junto com os lancamentos nao tarifaveis (decisao de 10/12/2026).
+#   (tipo de faturamento CNR) junto com os lancamentos nao tarifaveis, com a energia faturada do documento
+#   (decisao de 10/12/2026): a energia entra na linha CNR e na conferencia do Informe de Gestao, sem
+#   valorizacao pela tarifa do mes.
 #
 # A logica e a do script de desenvolvimento `2-Checks/pxq_cativo_documento.py` (cenario agrupado), sem
 # alteracao de regra (decisao de 01/12/2026): bloco 1 (quantidade x tarifa homologada), faixas sociais e
@@ -24,7 +26,7 @@
 # | `componentes` | Uma linha por grupo; "[1] <item>" bloco 1 na TA, "[2] <item>" bloco 2 na TA, ajustes e totais por camada |
 # | `componentes_be` | Mesmas linhas, na base economica (BE), com os totais por camada dos dois blocos |
 # | `familias` | Itens agrupados nas sete familias, por camada, nos blocos 1 e 2 |
-# | `nao_tarifaveis` | Receita sem tarifa homologada (UD/ER, bandeira, ICMS, PIS, COFINS) e linhas sem tarifa, agrupadas; a linha CNR (tipo de faturamento CNR) fica aqui |
+# | `nao_tarifaveis` | Receita sem tarifa homologada (UD/ER, bandeira, ICMS, PIS, COFINS) e linhas sem tarifa, agrupadas; a linha CNR (tipo de faturamento CNR) fica aqui, com a energia (kWh) das linhas que a tem (CNR e sem tarifa) |
 # | `regulacao` | Bloco 2 em BE, CVA e FIN, item a item (layout PxQ_regulacao) |
 # | `regulacao_mr` | Bloco 2 no formato do Mercado Receita: TipoMercado (Regular, Refaturamento, GD I/II/III/GD0, SCEE), chave, inferencia e colunas do MR |
 # | `conferencia_informe` | Energia e receita por classe x Informe de Gestao do mes (`3-Py/lib/informe_gestao.py`) |
@@ -1141,7 +1143,8 @@ COLS_NT = {"FLAG_MERCADO": "Flag Cli.Liv./ Cat.", "CLASSE_PRINCIPAL": "Classe pr
            "CLASSE_SUBCLASSE": "Classe/Sub-classe", "CATEGORIA_TARIFA": "Categoria tarifa",
            "GRP_MONT": "Grp.estatísts.mont.", "GRP_QUANT": "Grp.estatísts.quant.", "OPERACAO": "Operação principal",
            "SUBOPERACAO": "Suboperação", "TIPO_FATURAMENTO": "Tipo de faturamento",
-           "TIPO_MERCADO": "Tipo de mercado (MR)", "DEMANDA": "Demanda (kW)",
+           "TIPO_MERCADO": "Tipo de mercado (MR)", "CONSUMO_TUSD": "Consumo TUSD (kWh)",
+           "DEMANDA": "Demanda (kW)",
            "RECEITA_BRL": "RECEITA DE FORNECIMENTO", "SITUACAO": "Tarifável?", "LINHAS_ORIGEM": "Qtd. Cta.contrato"}
 aba_nao_tarifaveis = fora[list(COLS_NT)].rename(columns=COLS_NT)
 aba_nao_tarifaveis.insert(0, "Source", SOURCE)
@@ -1370,13 +1373,15 @@ for nome, df in TABELAS.items():
         df[c] = df[c].astype(str).replace({"nan": None, "None": None})
     df.to_parquet(DIR_SAIDA / f"cativo_{nome}.parquet", index=False)
 
-# check against the management report: billed energy of the tariff lines and revenue as the report defines it
+# check against the management report: billed energy (tariff lines plus the non-tariff lines that carry energy,
+# CNR / TOI and lines without tariff) and revenue as the report defines it
 # for the captives (tariff revenue + flag + demand overrun + taxes), by class
 def _classe(s):
     return s.replace({"Residencial Baixa Renda": "Residencial"})
 _sim = aba_componentes[aba_componentes["Tarifável?"] == "SIM"]
 _nt = aba_nao_tarifaveis
-_energia = _sim.groupby(_classe(_sim["Classe principal"]))["TOTAL CONSUMO"].sum()
+_energia = pd.concat([_sim.groupby(_classe(_sim["Classe principal"]))["TOTAL CONSUMO"].sum(),
+                      _nt.groupby(_classe(_nt["Classe principal"]))["Consumo TUSD (kWh)"].sum()]).groupby(level=0).sum()
 _receita = pd.concat([_sim.groupby(_classe(_sim["Classe principal"]))["RECEITA DE FORNECIMENTO"].sum(),
                       _nt.groupby(_classe(_nt["Classe principal"]))["RECEITA DE FORNECIMENTO"].sum()]).groupby(level=0).sum()
 conferencia_informe, campos_informe = informe_gestao.confere(

@@ -277,6 +277,8 @@ COL_TM = "Tipo de mercado (MR)"
 COL_UDER, COL_OUTROS = "UD/ER", "Outros"                          # new columns, before PIS/COFINS
 COL_COVID = "Covid Migrantes"                                     # new column (SP), empty in the SAMP
 COL_UD_MW = "DEMANDA ULTRAPASSAGEM"                                # new quantity column (MW), after CONSUMO
+COL_CONS_NT = "Consumo TUSD (kWh)"                                 # energy of the non-tariff lines (CNR / TOI
+                                                                   # and lines without tariff), SAMP captives
 # SAMP non-tariff entry (Grp.estatists.mont.) -> layout column and unit rule
 NT_COLUNA = {"ICMS": "ICMS", "PIS": "PIS/COFINS", "COFINS": "PIS/COFINS", "RECEITA_BANDEIRA": "BANDEIRA"}
 
@@ -436,6 +438,13 @@ ud = n[usa & mont.str.startswith("RECEITA_ULT_DEM")]
 for (tp, o, cl), v in (ud.groupby(["TIPO", "OPCAO", "CLASSE"])["Demanda (kW)"].sum() / 1000).items():
     if abs(v) > 1e-9:
         extra[(tp, o, cl, "D", COL_UD_MW)] = extra.get((tp, o, cl, "D", COL_UD_MW), 0.0) + v
+# billed energy of the non-tariff lines (CNR / TOI and lines without tariff): E row of the option x class (MWh).
+# The revenue of these lines has no tariff item (it goes to Outros); the energy is reported in CONSUMO
+if COL_CONS_NT in n:
+    cons_nt = n[usa & n[COL_CONS_NT].fillna(0.0).ne(0.0)]
+    for (tp, o, cl), v in (cons_nt.groupby(["TIPO", "OPCAO", "CLASSE"])[COL_CONS_NT].sum() / 1000).items():
+        if abs(v) > 1e-9:
+            extra[(tp, o, cl, "E", cab["CONSUMO"])] = extra.get((tp, o, cl, "E", cab["CONSUMO"]), 0.0) + v
 
 # ------------------------------------------------ rows on the model grid
 extra_df = (pd.Series(extra, dtype=float).rename_axis(chave + ["COLUNA"]).unstack("COLUNA")
