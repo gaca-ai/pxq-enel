@@ -124,10 +124,16 @@ Têm tarifa por item só a energia e a demanda. Ficam como **não tarifáveis**,
 - energia reativa excedente (`RECEITA_REATIVO`): só quando vem explícita, nos itens do SD. A base SAMP LV não
   traz energia reativa: nela, o UD/ER é só a ultrapassagem de demanda.
 
-A receita da base é a soma dessas colunas, nos livres e nos cativos (02/12/2026). O `TOTAL_FAT` não entra:
-o que ele traz além das colunas só será conhecido com as faturas (P28). A diferença é apenas informada, e no
-quadro do mês aparece como diferença base × Informe. A soma das linhas reproduz a receita da base, centavo a
-centavo.
+A Soma das Receitas é a soma dessas colunas. A soma das linhas a reproduz centavo a centavo.
+
+`[Livres]` Desde 11/12/2026 o P × Q fecha no **total faturado**, não na Soma das Receitas. As duas faturas
+recebidas mostraram que o total faturado é reconciliável item a item: ele é a Soma das Receitas menos os
+subsídios (que não estão nos campos de receita) mais as cobranças fora da tarifa e menos as retenções. O que
+sobra entre o bloco 2 e o total faturado vai para a coluna `Outros`, que **pode ser negativa** — positivo é
+cobrança fora da tarifa (CIP, consumo reativo excedente), negativo é retenção de tributos federais ou
+devolução ao cliente. A base não permite separar as duas naturezas, por isso é uma coluna só.
+
+`[Cativos]` Segue a regra de 02/12/2026: a receita é a soma das colunas e o `total_fat` não entra (P16).
 
 ## Passo 3 — Montar a chave tarifária
 
@@ -351,8 +357,8 @@ Não há faixas de benefício social nos livres; as colunas da Tarifa Social fic
 
 | Etapa | Regra |
 |---|---|
-| APE | Contas APE do Passo 4c (`[RJ]` usina de Angra): sai do bloco 1 a quantidade × (tarifa do livre − tarifa APE), item a item e camada a camada, só nos itens da TUSD em que as duas diferem (encargos isentos: CDE, PROINFA e CDE CONTAS, PRORET 7.1, §18, III). Mesma regra de SP; aqui a isenção vem embutida na tarifa aplicada, não em linhas próprias. `[RJ]` out/2026: −0,33 MR$ |
-| 1ª passada — desconto de fonte incentivada | Livres do grupo A e geradoras (regime `fio`): a diferença entre o bloco 1 e a receita é aplicada só no Fio A e no Fio B, com desconto limitado a [0%, 100%] |
+| Isenção APE | Energia alocada ao autoprodutor na Base de Subsídios (`src/subsidios`, arquivo do mês de consumo), abatida primeiro na ponta e o resto na fora ponta, limitada ao consumo. Sai do bloco 1 a quantidade alocada × (tarifa do livre − tarifa APE), item a item e camada a camada: `TUSD Subsidio`, `TUSD_CDE`, `TUSD_CDE_COVID`, `TUSD_PROINFA` e `TUSD_PeD`. `[RJ]` vigência 2026: A2 e A3 87,96; A3a e A4 134,41; AS 165,38 R$/MWh, igual nos dois postos — por isso a ordem de alocação não altera o valor, só a abertura por posto. `[RJ]` a usina de Angra segue pelo regime APE identificado pela tarifa |
+| Desconto de fonte incentivada | Percentual da Base de Subsídios aplicado sobre o **fio** (PRORET 7.1, §38): na demanda e, na modalidade Verde, também na energia de ponta. Onde o `SUBSCARFI` já vem preenchido o desconto está na receita e vale a 1ª passada atual; onde vem zero, o desconto é concedido como crédito retroativo e entra por aqui (P32). O faturamento calcula esse crédito sobre a TUSD cheia da demanda; o P × Q aplica a regra da ANEEL e a diferença aparece em `Outros` (P33) |
 | 2ª passada | O que sobra é distribuído proporcionalmente entre todos os itens do grupo, até o total igualar a receita. Distribuidoras e TE das permissionárias (regime `uniforme`) só têm esta etapa |
 
 O tamanho da 2ª passada é o indicador de qualidade do processo (out/2026: `[CE]` 0,03 MR$ líquida, 0,11 MR$ bruta;
@@ -373,6 +379,8 @@ A geração não tem subsídio informado na base.
 | Conferência | O que garante |
 |---|---|
 | Bloco 2 = receita, grupo a grupo | A abertura fecha no faturado |
+| `[Livres]` Bloco 2 + `Outros` = total faturado | A fatura fecha de ponta a ponta |
+| Abatimento ≤ receita do item | Nenhum desconto supera o que foi cobrado no item |
 | TA = BE + CVA + FIN no bloco 2 | As camadas continuam coerentes depois da 2ª passada |
 | Tarifável + não tarifável = receita da base (soma das colunas) | Nenhum real se perdeu no desdobramento |
 
