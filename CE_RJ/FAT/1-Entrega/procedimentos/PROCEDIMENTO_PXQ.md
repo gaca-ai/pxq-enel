@@ -411,6 +411,18 @@ inteiro. Regras já definidas:
   de demanda de geração (TUSDg) do mesmo subgrupo, a 1%, é valorizada pela chave de geração. A tarifa cobrada
   sai da receita ÷ demanda, documento a documento. É inferência a confirmar (erro de cadastro ou de cobrança):
   out/2026, CE 551 e RJ 266 documentos. Na energia o caso não ocorre (conferido no faturamento regular).
+- CNR / TOI (10/12/2026): a fatura complementar de consumo não registrado (REN 1.000, art. 595), emitida depois
+  do Termo de Ocorrência e Inspeção (TOI, art. 591), cobra o custo administrativo da inspeção (art. 597; item XVI
+  da Tabela 5 das REH, em [`tbl/servicos_cobraveis.csv`](../../tbl/servicos_cobraveis.csv)), sem tributos. É por
+  ele que o documento é identificado: no `total_fat` menos as receitas de energia e demanda, a bandeira e os
+  tributos sobra exatamente esse valor (conferido a R$ 0,01, em qualquer ligação e vigência da tabela). Esses
+  documentos formam o subconjunto 8, em parquet próprio (README, seção 4.1), e ficam fora da valorização pela
+  tarifa do mês, do ajuste da Tarifa Social e da 2ª passada: a energia recuperada é de vários meses, e a tarifa
+  do mês não a explica. A receita vai para a linha `CNR` (tipo de faturamento CNR), com os não tarifáveis, e a
+  energia faturada entra na coluna CONSUMO dessa linha e na conferência do Informe de Gestão. Inferência pela
+  base, regra de faturamento. Documentos e receita por mês: `[CE]` 3.357, 2.657 e 2.708 (5,6, 7,2 e 6,6 MR$) em
+  ago, set e out/2026; `[RJ]` 2.764, 5.507 e 3.301 (7,0, 7,3 e 7,5 MR$). TOI de inspeção anterior a 2025 não é
+  identificado enquanto a tabela não tiver as REH anteriores.
 - Nas listas de exceções, os códigos SAMP aparecem pela descrição do de-para (`src/de-para_samp/de_para_samp.xlsx`,
   lido por `3-Py/lib/de_para_samp.py`): tipo de arquivo, subgrupo tarifário e classe de consumo.
 - Inferências dos cativos: seção [Inferências](#inferências-livres-e-cativos). A lista de exceções
@@ -429,7 +441,7 @@ livres (`livres_<tabela>`) e nos cativos (`cativo_<tabela>`):
 | `componentes` | Os 37 itens na TA, blocos 1 e 2, totais do bloco 2 por camada, com `Tipo de mercado (MR)` e `Inferência` |
 | `componentes_be` | Os itens na base econômica, com os totais por camada dos dois blocos |
 | `familias` | As sete famílias, nas 4 camadas, blocos 1 e 2 |
-| `nao_tarifaveis` | Não tarifáveis agrupados |
+| `nao_tarifaveis` | Não tarifáveis agrupados, com a linha `CNR` e a energia (kWh) das linhas que a têm (CNR e linhas sem tarifa) |
 | `regulacao` | Entrega item a item nas camadas BE, CVA e FIN, no layout de SP |
 | `regulacao_mr` | Entrega no formato do Mercado Receita (OPÇÃO LIVRE, LIVRE APE, GERAÇÃO, DISTRIBUIÇÃO; Detalhe APE ou fonte incentivada; Agente = acessante), colunas pelo `tbl/de_para_pxq_mr.csv` |
 | `conferencia_informe` | Energia e receita por classe, P × Q × Informe de Gestão |
@@ -461,11 +473,12 @@ diferentes.
   em UD/ER;
 - tributos sem parcela TE/TUSD no SAMP: repartidos entre D e E pela proporção do bloco 2 total da mesma opção,
   classe e tipo de faturamento;
-- REFAT, REFAT estorno e REFAT conta nova na grade REFAT; sem CNR e sem calendário de leitura na base SAMP.
+- REFAT, REFAT estorno e REFAT conta nova na grade REFAT; CNR só nos cativos, pelas faturas complementares de TOI
+  (receita em Outros, energia na coluna CONSUMO da linha E); sem calendário de leitura na base SAMP.
 
 A aba Conferencia concilia o total gravado com a receita total do P × Q (diferença zero) e abre a coluna Outros
-por lançamento. Outros recebe só linhas tarifárias sem tarifa e o resíduo sem item tarifário; o `TOTAL_FAT` não
-entra.
+por lançamento. Outros recebe as linhas tarifárias sem tarifa, a receita do CNR e o resíduo sem item tarifário —
+nenhum deles tem item tarifário; o `TOTAL_FAT` não entra.
 
 # Inferências (livres e cativos)
 
@@ -499,7 +512,10 @@ das listas de exceções; texto igual ao da coluna `Inferência`):
 | Cativos | Consumo minimo inferido | Regra de faturamento | Conta de GD cobrada pelo custo de disponibilidade (30, 50 ou 100 kWh), maior que a energia da base. | Energia implícita pela receita igual a um dos mínimos, a 2%; a diferença é valorizada como consumo mínimo. |
 | Cativos | Tarifa Social faturada como Desconto Social | A confirmar | Conta cadastrada na Tarifa Social e cobrada pela regra do Desconto Social. | Entre os regimes possíveis da Tarifa Social, o Desconto Social é o que explica a receita, a 3%. |
 | Cativos | GD classificado pela receita em classe diferente da base | A confirmar | Conta de GD cobrada pela regra de uma classe (GD I, II ou III) diferente da informada no tipo de arquivo, ou de arquivo de GD sem classe. | Só a regra da outra classe explica a receita, a 1%. |
+| Cativos | Energia compensada da GD II inferida pela receita (ate a energia injetada pela UC) | Regra de faturamento | Conta de GD II com a energia compensada (créditos da própria UC) fora da base: a receita traz o encargo da GD II sobre ela, a base só a energia consumida acima dos créditos. | Nenhuma regra explica e a receita fica acima da energia da base; energia compensada = excesso ÷ encargo da GD II, até a energia injetada no mês pela própria UC. Regra conferida em 12 faturas do CE (out/2026). |
+| Cativos | Energia compensada da GD II inferida pela receita (creditos de outra UC) | A confirmar | Conta de GD II com créditos de outra UC (ou do saldo) fora da base: a receita traz o encargo da GD II sobre a energia compensada, que a base não informa. | Como a anterior, mas sem campo na base que limite a energia compensada; a receita é explicada por construção. Confirmar com a quantidade compensada da fatura. |
 | Cativos | Demanda faturada pela tarifa de geracao (cadastro em outra chave) | A confirmar | Cliente cadastrado numa chave de consumo (ex.: A4 Verde) com a demanda cobrada pela tarifa de geração (TUSDg) do mesmo subgrupo: erro de cadastro ou de cobrança. | Tarifa de demanda cobrada (receita ÷ demanda) fora de 3% da tarifa da chave e a 1% da TUSDg do subgrupo; a demanda é valorizada pela chave de geração. |
+| Cativos | TOI/CNR identificado pelo valor fixo da inspecao | Regra de faturamento | Fatura complementar de consumo não registrado (CNR), emitida após o Termo de Ocorrência e Inspeção (TOI; REN 1.000/2021, art. 595), que traz o custo administrativo da inspeção. Sai da valorização pela tarifa, do ajuste da Tarifa Social e da 2ª passada: a receita vai para a linha CNR do P × Q. | Resíduo do total faturado (depois das receitas de energia e demanda, da bandeira e dos tributos) igual, a R$ 0,01, a um valor do custo administrativo de inspeção (item XVI da Tabela 5 das REH, tbl/servicos_cobraveis.csv) da distribuidora, em qualquer ligação. TOI de inspeção anterior a 2025 não é identificado. |
 
 Inferência nova entra primeiro no catálogo; o processo avisa quando escreve uma inferência fora dele ou quando a
 lista de inferências a confirmar diverge do catálogo.
@@ -519,3 +535,6 @@ O de SP vale aqui. Termos de CE e RJ:
 | TE das permissionárias | TE da energia comprada pelas permissionárias, faturada na conta pai; a TUSD é faturada nas contas filhas |
 | Associação direta | Tarifa obtida só pelos campos da base e compatível com a receita faturada |
 | Lista de exceções | Arquivo mensal com as contas sem associação direta ou com divergência de desconto |
+| TOI | Termo de Ocorrência e Inspeção, lavrado na inspeção que apura irregularidade na medição (REN 1.000, art. 591) |
+| CNR | Consumo não registrado: a energia apurada no TOI, cobrada em fatura complementar de até 36 ciclos (REN 1.000, arts. 595 a 598) |
+| Custo administrativo de inspeção | Valor fixo cobrado na fatura de CNR, homologado por distribuidora e tipo de ligação (item XVI da Tabela 5 das REH) |

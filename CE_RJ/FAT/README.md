@@ -69,7 +69,7 @@ p_x_q/
     │   │   ├── 1-Entrega/        geração do P × Q, na ordem de execução:
     │   │   │                     01_prepara_base_livres.py (entregas -> base por mês)
     │   │   │                     02_Abertura_PxQ_livres.ipynb (P × Q dos livres e geradoras)
-    │   │   │                     03_prepara_base_cativo.py (base -> 2 parquets)
+    │   │   │                     03_prepara_base_cativo.py (base -> 3 parquets)
     │   │   │                     04_pxq_cativo.py (P × Q dos cativos)
     │   │   │                     05_consolida_pxq.py (parquet -> Excel do mês)
     │   │   │                     06_relatorio_por_fatura.py (P × Q fatura a fatura e conciliação)
@@ -77,7 +77,7 @@ p_x_q/
     │   ├── tbl/                  tabelas do processo
     │   └── src/                  arquivos de origem (fora do Git)
     │       ├── LV/               base SAMP LV do mês (livres e geradoras)
-    │       ├── CAT/              base SAMP de documentos dos cativos e os 2 parquets preparados
+    │       ├── CAT/              base SAMP dos cativos: entrada/ (csv e zip), parquet/ (3 preparados), outros/ (resumo)
     │       ├── de-para_samp/     de-para dos códigos SAMP
     │       ├── PCAT/CE, PCAT/RJ  PCATs e notas técnicas
     │       └── MR_Reajuste/      Mercado Receita dos reajustes
@@ -98,6 +98,7 @@ p_x_q/
 | `common/tbl/modelo/De-Para_Modelo_PyC_sugerido.xlsx` | Modelo do layout Receita Faturada (cópia do de SP, com a linha GERAÇÃO / E); o original ao lado |
 | `3-Py/2-Checks/extrai_docs_excecao.py` | Documentos de um motivo da lista de exceções dos cativos com todas as colunas da base, a descrição dos códigos e o resultado do P × Q (`2-Checks/gd/docs_<motivo>_<UF>_<ref>.xlsx`) |
 | `tbl/de_para_pxq_mr.csv` | De-para item do P × Q -> colunas do Mercado Receita (copiado de SP) |
+| `tbl/servicos_cobraveis.csv` | Serviços cobráveis das REH (Tabela 5) de 2025 e 2026 de CE e RJ, por item, ligação e vigência; o item XVI (custo administrativo de inspeção) identifica as faturas de CNR / TOI |
 | `3-Py/readme/tabelas_readme.ipynb` | Gera as tabelas da seção 5 do README (`2-Checks/tabelas_readme/tabelas_readme_<UF>.md` e `.xlsx`) |
 | `2-Checks/lista_excecoes/excecoes_<livres|cativo>_<UF>_<ref>.xlsx` | Documentos que geram 2ª passada e inferências a confirmar, para o faturamento |
 | `src/LV/*.xlsx` | Base SAMP LV de livres e geradoras, em qualquer formato de entrega: um arquivo por mês (`<MM>.<AAAA>_SAMP_<UF> LV.XLSX`) ou vários meses num arquivo, uma aba por mês (`<UF> LV jan26 a set26.xlsx`, abas `<mmm><aa>`) |
@@ -197,8 +198,8 @@ O notebook `02_Abertura_PxQ_livres.ipynb` segue os passos de SP, com três passo
 
 Os cativos (base SAMP de documentos) têm scripts próprios, separados do notebook dos livres (decisão de
 29/11/2026). A base é dividida em subconjuntos, cada um tratado com uma meta própria; cada documento cai no
-primeiro em que se encaixa (`3-Py/1-Entrega/03_prepara_base_cativo.py`; subconjuntos 1 a 6 documento a documento,
-7 agrupado):
+primeiro em que se encaixa (`3-Py/1-Entrega/03_prepara_base_cativo.py`; o CNR é avaliado antes dos demais;
+subconjuntos 1 a 6 e 8 documento a documento, 7 agrupado):
 
 | # | Subconjunto | Critério |
 |---|---|---|
@@ -209,6 +210,7 @@ primeiro em que se encaixa (`3-Py/1-Entrega/03_prepara_base_cativo.py`; subconju
 | 5 | Consumo próprio | `classe_consumo` 8 |
 | 6 | Sem grandeza tarifável | sem energia, demanda nem receita tarifável |
 | 7 | Demais cativos BT | o restante |
+| 8 | CNR (consumo não registrado, TOI) | resíduo do `total_fat` igual ao custo administrativo de inspeção (avaliado primeiro) |
 
 O P × Q documento a documento (`3-Py/2-Checks/pxq_cativo_documento.py`) é a referência para validar o desenho
 da extração agrupada que a TI vai construir; não é etapa do procedimento mensal.
@@ -220,22 +222,33 @@ da extração agrupada que a TI vai construir; não é etapa do procedimento men
   receita da base é a soma das colunas; o `total_fat` não entra (02/12/2026, livres e cativos).
 - Chave pela tarifa (02/12/2026): demanda cadastrada como consumo e cobrada pela TUSDg do subgrupo é valorizada
   pela chave de geração (inferência a confirmar; out/2026: CE 551 e RJ 266 documentos).
+- CNR / TOI (10/12/2026): a fatura complementar de consumo não registrado (REN 1.000, art. 595) é identificada
+  pelo custo administrativo de inspeção (art. 597; item XVI da Tabela 5 das REH, em `tbl/servicos_cobraveis.csv`),
+  que sobra no `total_fat` depois das receitas, da bandeira e dos tributos. Fica fora da valorização pela tarifa
+  do mês, do ajuste da Tarifa Social e da 2ª passada (a energia recuperada é de vários meses): a receita vai para
+  a linha `CNR` e a energia faturada entra na coluna CONSUMO dessa linha e na conferência do Informe de Gestão.
+  Por mês: `[CE]` 3.357, 2.657 e 2.708 documentos (5,6, 7,2 e 6,6 MR$; 7.118, 8.071 e 7.291 MWh) em ago, set e
+  out/2026; `[RJ]` 2.764, 5.507 e 3.301 (7,0, 7,3 e 7,5 MR$; 5.363, 7.760 e 7.556 MWh). Detalhe no procedimento,
+  Parte II.
 - Tarifa proporcional (03/12/2026): no faturamento, as vigências são ponderadas pelos dias do ciclo de leitura.
   Grupo A: mês civil anterior ao mês contábil (como nos livres). BT: 30 dias até a data do documento
   (`DIAS_CICLO_BT`). Conferido pela tarifa implícita no CE, ago e set/2026 (recálculo de 26/08, TE do B1 cerca de
   −19%): A4 Verde fora ponta com o mesmo peso de agosto em todo documento de setembro; B1 com o peso crescendo com a
   data do documento, como o ciclo prevê. Refaturamento sem mudança (vigência identificada pela tarifa).
-- `[RJ]` ago e set/2026: 2ª passada dos cativos 1,39 e −0,67 MR$ (bruta 5,32 e 6,65 por grupo); sem reajuste no
-  período. `[CE]` ago e set/2026: 5,97 e 9,24 MR$ (bruta 9,04 e 10,89); com a regra antiga (vigência da data do
-  documento) eram 9,81 e 23,85.
-- `[RJ]` out/2026: receita tarifável 536,19 MR$; bloco 1 569,14; Tarifa Social −32,80; 2ª passada −0,15 MR$
-  (bruta 7,70 por grupo). Informe de Gestão: energia +0,00%, receita +0,27%.
-- `[CE]` out/2026: receita tarifável 474,76 MR$; bloco 1 533,37; Tarifa Social −60,20; irrigação e aquicultura
-  −6,62; 2ª passada +8,20 (bruta 9,99 por grupo), quase toda nas contas de GD com energia zero na base e receita de
-  energia (88.996 documentos, motivo "GD0: receita acima da energia"): a base traz a energia líquida da
-  compensação, sem a energia compensada sobre a qual incide o Fio B. Amostra de 12 faturas pedida ao faturamento
-  (`2-Checks/gd/amostra_faturas_gd0_CE_2026-10_v2.xlsx`). Informe de Gestão: energia +0,00%, receita +0,87%
-  (Comercial +5,69 MR$, a investigar).
+
+Números da execução de 10 e 11/12/2026 (CNR identificado, energia do CNR na linha `CNR`):
+
+- `[RJ]` ago e set/2026: 2ª passada dos cativos −1,03 e −0,95 MR$ (em módulo 1,90 e 1,71 por grupo); sem reajuste no
+  período. `[CE]` ago e set/2026: −0,48 e +0,97 MR$ (em módulo 2,02 e 2,82).
+- `[RJ]` out/2026: receita tarifável 531,83 MR$; bloco 1 565,50; Tarifa Social −32,62; 2ª passada −1,06 MR$
+  (em módulo 2,10 por grupo); CNR 7,49. Informe de Gestão: energia +0,00%, receita +0,27%.
+- `[CE]` out/2026: receita tarifável 470,24 MR$; bloco 1 536,99; Tarifa Social −60,15; irrigação e aquicultura
+  −6,62; 2ª passada +0,01 MR$ (em módulo 2,24 por grupo); CNR 6,64. A 2ª passada era +8,20 MR$ enquanto as contas de
+  GD com energia zero na base e receita de energia iam para a 2ª passada (88.996 documentos, motivo "GD0: receita
+  acima da energia"): a base traz a energia líquida da compensação, sem a energia compensada sobre a qual incide o
+  Fio B. Com a energia compensada da GD II inferida pela receita (04/12/2026), confirmada pela amostra de 12 faturas
+  do faturamento (`2-Checks/gd/amostra_faturas_gd0_CE_2026-10_v2.xlsx`), sobraram 474 documentos e 0,18 MR$ nesse
+  motivo. Informe de Gestão: energia +0,00%, receita +0,87% (Comercial +5,69 MR$, a investigar).
 
 Decisões e pendências em [`sessions.md`](sessions.md).
 
