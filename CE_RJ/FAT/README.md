@@ -29,7 +29,7 @@ Valores monetários em milhões de reais (MR$), energia em MWh e demanda em MW.
 | Vigências tarifárias | Reajuste anual (julho), uma vigência por ano | `[RJ]` reajuste em 15/03. `[CE]` reajuste em 22/04 e, em 2026, recálculo pelo UBP (Uso do Bem Público) a partir de 26/08/2026, tratado como nova vigência. Tabela de tarifas comum a RJ, CE e SP, de 2021 a 2026 (histórico pelos dados abertos da ANEEL, para o refaturamento) |
 | Refaturamento | Tarifa do mês | Base sem data da fatura original: vigência identificada pela tarifa implícita; sem identificação, mês anterior e lista de exceções (paliativo, `sessions.md`) |
 | Lista de exceções | — | Arquivo mensal por processo (`excecoes_livres_<UF>_<ref>.xlsx`, `excecoes_cativo_<UF>_<ref>.xlsx`), mesmo formato: aba `Leia-me` (abas, tipos de inferência e o catálogo das inferências do processo), aba `Resumo`, aba `Docs 2a passada` (só o que gera 2ª passada) e aba `Inferências` (só as inferências a confirmar com o faturamento); códigos SAMP pela descrição do de-para. Inferências que explicam a receita ficam abertas no P × Q, na coluna `Inferência` |
-| Não tarifáveis | Linhas do BW por código | Colunas da base: ultrapassagem e energia reativa explícita (só no SD) em UD/ER, bandeira, ICMS, PIS e COFINS; a base SAMP não traz energia reativa. `[Livres]` desde 11/12/2026 o P × Q fecha no **total faturado**, e o que sobra entre o bloco 2 e ele vai para a coluna `Outros`, que pode ser negativa (positivo: CIP e reativo excedente; negativo: retenção de tributos federais). `[Cativos]` segue a soma das colunas, com o total faturado só informado (P16) |
+| Não tarifáveis | Linhas do BW por código | Colunas da base: ultrapassagem e energia reativa explícita (só no SD) em UD/ER, bandeira, ICMS, PIS e COFINS; a base SAMP não traz energia reativa. `[Livres]` o P × Q fecha no **total faturado** (decisão de 11/12/2026, implementada em 14/12/2026): os créditos da Base de Subsídios entram na receita das linhas, o ICMS DEVEC vira linha não tarifável (coluna ICMS) e o que sobra de cada documento vai para `Outros`, que pode ser negativo: positivo é CIP e consumo reativo excedente, negativo é retenção de tributos federais ou devolução ao cliente (Passo 7c do procedimento). `[Cativos]` segue a soma das colunas, com o total faturado só informado (P16) |
 | Saídas | `pxq_<ref>.xlsx` e `PxQ_regulacao_<ref>.xlsx` | Parquet por processo em `1-Entrega/parquet/<UF>_<ref>/` (`livres_<tabela>`, `cativo_<tabela>`), com as colunas de SP e as mesmas colunas nos dois processos: componentes, componentes_be, familias, nao_tarifaveis, regulacao, regulacao_mr (formato do Mercado Receita), conferencia_informe e controle. O Excel sai na consolidação (`05_consolida_pxq.py`), com livres e cativos do mês processados: `pxq_<UF>_<ref>.xlsx`, `PxQ_regulacao_<UF>_<ref>.xlsx` e `receita_faturada_<UF>_<ref>.xlsx` (layout Receita Faturada de SP) |
 
 ## 1. Objetivo
@@ -181,14 +181,15 @@ O notebook `02_Abertura_PxQ_livres.ipynb` segue os passos de SP, com três passo
 | Passo | O que faz |
 |---|---|
 | 0 | Parâmetros: distribuidora, mês, tolerâncias da conferência de desconto |
-| 1 | Lê a base SAMP LV padronizada (`01_prepara_base_livres.py`), retira a TE das permissionárias, lê o arquivo da TE e o SD (opcionais) e confere a energia com o Informe de Gestão |
+| 1 | Lê a base SAMP LV padronizada (`01_prepara_base_livres.py`), traz do arquivo da TE das permissionárias só a energia dos seus documentos, lê o SD (opcional) e confere a energia com o Informe de Gestão |
 | 2 | Desdobra cada documento em linhas por grandeza; separa tarifável (energia e demanda) de não tarifável (ultrapassagem, energia reativa do SD, bandeira, ICMS, PIS, COFINS); receita da base = soma das colunas, sem o `TOTAL_FAT` |
 | 3 | Monta a chave tarifária a partir da categoria tarifária e da coluna; classe pela subclasse |
 | 4 | Tarifa do mês de consumo (mês civil anterior ao mês contábil), da tabela comum de tarifas |
 | 4b | Acessantes com tarifa própria: geradoras A2 pela tarifa aplicada; distribuidoras pelo cadastro de clientes (`[RJ]`) ou, sem ele, pela tarifa |
-| 4c | Classificação dos livres: APE e fonte incentivada (com o percentual) |
+| 4c | Classificação dos livres: APE e fonte incentivada, pela Base de Subsídios (`src/subsidios`, arquivo da referência) e pela tarifa |
 | 5 a 7 | Quantidade, parcelas que incidem (no livre, só TUSD; na TE das permissionárias, só TE) e bloco 1 |
 | 7b | Associação direta da tarifa e inferências: grava a lista de exceções |
+| 7c | Créditos da Base de Subsídios (isenção APE e fonte incentivada) na receita das linhas; ICMS DEVEC e `Outros` como não tarifáveis: os livres fecham no total faturado |
 | 8 | Agrupa as linhas, com as chaves de grupo de SP |
 | 9 | Bloco 2: regime APE (isenção dos encargos), 1ª passada (desconto de fonte incentivada no Fio A e Fio B) e 2ª passada |
 | 10 | Conferências, subsídio (1ª passada × `SUBSCARFI` + `SUBSGERFI`) e Informe de Gestão (totais de energia e receita) |
@@ -331,9 +332,9 @@ origem da base do Informe não é conhecida e a energia e a receita podem ser fe
 | Energia (MWh) | 386.829 × 385.752: +1.077 (+0,28%) | 361.719 × 361.861: −142 (−0,04%) |
 | Receita com tributos (MR$) | 91,28 × 86,74: +4,54 (+5,24%) | 135,53 × 143,09: −7,56 (−5,28%) |
 
-A receita da base é a soma das colunas (receita + tributos + UD/ER + bandeira), sem o total faturado (02/12/2026).
-Nos livres, o Informe parece acompanhar o total faturado, mas a base não informa o que compõe a diferença entre o
-total e as colunas (P28): ela fica como diferença base × Informe. Cativos (soma das colunas, sem Consumo Próprio):
+Cativos: a receita da base é a soma das colunas (receita + tributos + UD/ER + bandeira). Livres: desde 14/12/2026 é o
+total faturado, que o Informe acompanha; os créditos da Base de Subsídios, o ICMS DEVEC e `Outros` entram no P × Q
+(Passo 7c). Os números desta seção são anteriores a essa mudança. Cativos (soma das colunas, sem Consumo Próprio):
 `[CE]` 643,79 × 638,22: +5,57 MR$; `[RJ]` 723,53 × 721,61: +1,92 MR$. `[RJ]` No quadro enviado aos gestores em
 02/12/2026, a diferença dos livres foi −7,35 MR$: os 3 documentos da TE das permissionárias entravam pelo total
 faturado (2,41 MR$); pela soma das colunas, entram com 2,20 MR$.

@@ -27,6 +27,6 @@ Se o console quebrar nos acentos, acrescentar `set PYTHONIOENCODING=utf-8&&` ant
 ## Outras pastas
 
 - `3-Py/lib/`: código de apoio usado pelos passos acima (Informe de Gestão, catálogo de inferências, de-para do SAMP). Não roda sozinho.
-- `3-Py/2-Checks/`: conferências e análises opcionais (quadro do e-mail, resumo dos livres mês a mês, GD, perguntas ao Faturamento).
+- `3-Py/2-Checks/`: conferências e análises opcionais (quadro do mês `quadro_mes.py`, do Informe de Gestão à receita explicada pela tarifa; resumo dos livres mês a mês, GD, perguntas ao Faturamento).
 - `1-Entrega/` (raiz do FAT): só saídas e o procedimento (`procedimentos/PROCEDIMENTO_PXQ.md`).
 - `extrai_samp_cativo_agregado.sql`: consulta de extração agregada da base dos cativos, para a TI; não faz parte da execução mensal.

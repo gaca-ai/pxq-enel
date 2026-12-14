@@ -46,7 +46,7 @@ from openpyxl.styles import Font, PatternFill
 from openpyxl.utils import get_column_letter
 
 ROOT = Path(os.environ.get("PXQ_ROOT", r"C:\python_projects\claude\p_x_q"))
-UF = os.environ.get("PXQ_UF", "CE")               # CE or RJ
+UF = os.environ.get("PXQ_UF", "RJ")               # CE or RJ
 REF = os.environ.get("PXQ_REF", "2026-10")        # accounting month (AAAA-MM)
 if len(sys.argv) >= 3 and not sys.argv[1].startswith("-"):
     UF, REF = sys.argv[1].upper(), sys.argv[2]
@@ -173,9 +173,10 @@ Q["Total"] = quadro(comp)
 linhas_q = []
 for rot, k in ITENS_QUADRO:
     linhas_q.append([rot] + [Q[p][k] / MR for p in Q] + [Q[p][k] / Q[p]["a"] if Q[p]["a"] else np.nan for p in Q])
-linhas_q.append(["Não tarifáveis (ICMS, PIS, COFINS, bandeira, ultrapassagem, energia reativa)"]
+linhas_q.append(["Não tarifáveis (tributos, ICMS DEVEC, bandeira, ultrapassagem, energia reativa, Outros)"]
                 + [(Q[p]["total"] - Q[p]["a"]) / MR for p in Q] + [np.nan] * 3)
-linhas_q.append(["Receita da base (soma das colunas)"] + [Q[p]["total"] / MR for p in Q] + [np.nan] * 3)
+linhas_q.append(["Receita da base (livres: total faturado; cativos: soma das colunas)"]
+                + [Q[p]["total"] / MR for p in Q] + [np.nan] * 3)
 resumo = pd.DataFrame(linhas_q, columns=["Item", "Livres (MR$)", "Cativos (MR$)", "Total (MR$)",
                                          "Livres (% de (a))", "Cativos (% de (a))", "Total (% de (a))"])
 print(resumo.round(4).to_string(index=False))
@@ -280,7 +281,8 @@ COL_UD_MW = "DEMANDA ULTRAPASSAGEM"                                # new quantit
 COL_CONS_NT = "Consumo TUSD (kWh)"                                 # energy of the non-tariff lines (CNR / TOI
                                                                    # and lines without tariff), SAMP captives
 # SAMP non-tariff entry (Grp.estatists.mont.) -> layout column and unit rule
-NT_COLUNA = {"ICMS": "ICMS", "PIS": "PIS/COFINS", "COFINS": "PIS/COFINS", "RECEITA_BANDEIRA": "BANDEIRA"}
+NT_COLUNA = {"ICMS": "ICMS", "ICMS_DEVEC": "ICMS", "PIS": "PIS/COFINS", "COFINS": "PIS/COFINS",
+             "RECEITA_BANDEIRA": "BANDEIRA"}
 
 
 def norm(texto):

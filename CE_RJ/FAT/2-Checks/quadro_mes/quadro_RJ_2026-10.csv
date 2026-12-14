@@ -1,0 +1,21 @@
+﻿Item (MR$);Livres;Cativos;Total RJ;% do tarifável (total)
+Receita de fornecimento (Informe de Gestão);143,09;721,61;864,7;
+(±) Diferença base × Informe;-0,17;1,92;1,75;
+= Receita de fornecimento da base original;142,92;723,53;866,45;
+(+) ICMS DEVEC (fora do Informe);21,9;0,0;21,9;
+(+) SD: suprimento à Elektro (fora do Informe);0,57;0,0;0,57;
+(+) Consumo Próprio (fora do Informe);0,0;3,09;3,09;
+= Total faturado;165,39;726,62;892,01;
+(−) Tributos (ICMS, PIS, COFINS e ICMS DEVEC);-67,22;-184,52;-251,74;
+(−) Bandeira tarifária;-0,0;-4,74;-4,74;
+(−) UD/ER;-1,45;-1,17;-2,62;
+(−) CNR (Consumo Não Registrado);-0,0;-4,36;-4,36;
+(−) Outros (CIP, retenção de tributos federais, reativo);-2,38;-0,0;-2,38;
+= Faturamento tarifável;94,34;531,83;626,17;100,0%
+Fase 1 - Valorização à tarifa homologada;140,08;565,5;705,58;112,7%
+(−) Tarifa Social (faixa gratuita);0,0;-32,62;-32,62;−5,2%
+(−) Irrigação e aquicultura;0,0;-0,0;-0,0;−0,0%
+(−) Autoprodutor: APE;-10,56;0,0;-10,56;−1,7%
+(−) Fonte incentivada;-35,18;0,0;-35,18;−5,6%
+= Receita explicada pela tarifa do PxQ;94,34;532,88;627,22;100,2%
+Não explicado;0,0;-1,06;-1,05;−0,2%

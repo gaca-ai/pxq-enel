@@ -12,8 +12,8 @@
 
 - Incide sobre a energia (TUSD de energia, ponta e fora ponta). Não incide na demanda.
 - Aplicado nos itens em que a tarifa APE do PCAT difere da tarifa do livre: `TUSD Subsidio`, `TUSD_CDE`, `TUSD_CDE_COVID`, `TUSD_PROINFA` e `TUSD_PeD`. A isenção é a diferença entre as duas tarifas, item a item e camada a camada; não a soma de uma lista de encargos. `[RJ]` vigência 2026, energia (ponta e fora ponta, mesmo valor nos dois postos): A2 e A3 87,97; A3a e A4 134,41; AS 165,38 R$/MWh. Só `TUSD_CDE` + `TUSD_CDE_COVID` + `TUSD_PROINFA` somam 141,57 R$/MWh no A4, 7,16 R$/MWh acima da diferença real.
-- Corresponde à energia alocada ao autoprodutor (MWh), informada na Base de Subsídios, limitada ao consumo do cliente. Alocada primeiro na ponta e o resto na fora ponta; como a isenção por MWh é igual nos dois postos, a ordem não altera o valor total, só a abertura por posto.
-- Na Base dos Livres, não aparece em nenhum campo de receita nem no `SUBSCARFI`.
+- Corresponde à energia alocada ao autoprodutor (MWh), informada na Base de Subsídios, sem limite ao consumo do mês (o crédito se refere ao mês anterior). Alocada primeiro na ponta e o resto na fora ponta; como a isenção por MWh é igual nos dois postos, a ordem não altera o valor total, só a abertura por posto.
+- Na Base dos Livres, não aparece em nenhum campo de receita nem no `SUBSCARFI`: vem como crédito no total faturado da fatura do mês seguinte. O P × Q o inclui no Passo 7c.
 - Norma: PRORET Submódulo 7.1, § 18, III; Lei 9.074/1995, art. 16-B.
 
 ## 3) Autoprodutor Incentivado (os dois subsídios no mesmo cliente)

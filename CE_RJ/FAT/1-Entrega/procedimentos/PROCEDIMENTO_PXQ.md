@@ -71,16 +71,16 @@ Na leitura (e já na padronização):
 - Cada linha guarda o número da linha no Excel e o arquivo / aba de origem, para rastrear qualquer valor.
 - O tipo de faturamento vem do `Código Arquivo`: 05 = faturamento (FAT), 06 = refaturamento (REFAT).
   Código fora desse de-para interrompe o processamento.
-- **TE das permissionárias fora da base.** Documentos de outras distribuidoras (subclasse `REVENDA`) com
-  receita de energia e sem energia nem demanda são a TE da energia comprada pelas permissionárias
-  (confirmado pelo faturamento em 30/11/2026). Só a receita de energia sai da base na leitura (vem do arquivo da TE); os tributos e a bandeira desses
-  documentos ficam na base como não tarifáveis (03/12/2026). A lista é impressa.
-- **Arquivo da TE das permissionárias.** Cada documento do arquivo do mês vira um documento no formato da base
-  SAMP LV (`Source` = SD), com a conta contrato do documento retirado da base e a energia em
-  `CONS_TE_SUPRIMENTO`. A tarifa é a do mês de consumo (coluna "Válido desde"). `[RJ]` A TE é faturada na conta
-  pai e a TUSD nas contas filhas; a energia do pai é a dos filhos menos o volume do PROINFA definido
-  mensalmente. Por isso, essa energia não é somada de novo (Passo 5). Sem o arquivo, a receita da TE fica fora
-  do P × Q, com aviso.
+- **TE das permissionárias.** Documentos de outras distribuidoras (subclasse `REVENDA`) com receita de energia e
+  sem energia nem demanda são a TE da energia comprada pelas permissionárias (confirmado pelo faturamento em
+  30/11/2026). O documento fica na base com a receita, os tributos, a bandeira e o `TOTAL_FAT`; a receita de
+  energia passa para a coluna da TE de suprimento (`RECEITA_TE_SUPRIMENTO`). Do arquivo do mês
+  (`src/TE_PERMISSIONARIAS`) vem só a energia de cada documento (`CONS_TE_SUPRIMENTO`, pelo número do documento)
+  e o mês de consumo (coluna "Válido desde"), para valorizar a receita pela TE de suprimento. `[RJ]` A TE é
+  faturada na conta pai e a TUSD nas contas filhas; a energia do pai é a dos filhos menos o volume do PROINFA
+  definido mensalmente. Por isso, essa energia não é somada de novo (Passo 5). Sem o arquivo, a receita da TE
+  fica sem energia e vai para a 2ª passada, com aviso. Até 14/12/2026 o documento do arquivo entrava como um
+  documento novo, e o `TOTAL_FAT` da TE era contado duas vezes.
 - **SD.** Cada aba do mês vira um documento (`Source` = SD), uma linha por item da fatura: TUSD ponta e fora
   ponta (kWh), demanda ponta e fora ponta (kW) e energia reativa excedente (só a receita, em
   `RECEITA_REATIVO`). Tipo de item fora do
@@ -92,9 +92,9 @@ ser fechadas em separado. Tolerância de 1%.
 
 - Energia: SAMP LV + SD, ponta + fora ponta, contra "Consumo Faturado (Livres)" (aba `2.1_Consumo Faturado`,
   coluna Total). A energia da TE das permissionárias fica fora.
-- Receita com tributos: soma das colunas da base SAMP LV (receita, ultrapassagem, bandeira e tributos), sem o
-  SD, contra a receita dos livres (aba 3.2). O `TOTAL_FAT` não entra (Passo 2). `[RJ]` sem o
-  ICMS DEVEC (aba 4.1), que o Informe exclui.
+- Receita com tributos: total faturado (`TOTAL_FAT`) da base SAMP LV, sem o SD, contra a receita dos livres
+  (aba 3.2). Os livres fecham no total faturado (Passo 7c). `[RJ]` menos o ICMS DEVEC da tabela do Informe
+  (aba 4.1), que o Informe exclui.
 
 | out/2026 | Energia (MWh) | Receita com tributos (MR$) |
 |---|---|---|
@@ -126,12 +126,13 @@ Têm tarifa por item só a energia e a demanda. Ficam como **não tarifáveis**,
 
 A Soma das Receitas é a soma dessas colunas. A soma das linhas a reproduz centavo a centavo.
 
-`[Livres]` Desde 11/12/2026 o P × Q fecha no **total faturado**, não na Soma das Receitas. As duas faturas
-recebidas mostraram que o total faturado é reconciliável item a item: ele é a Soma das Receitas menos os
-subsídios (que não estão nos campos de receita) mais as cobranças fora da tarifa e menos as retenções. O que
-sobra entre o bloco 2 e o total faturado vai para a coluna `Outros`, que **pode ser negativa** — positivo é
-cobrança fora da tarifa (CIP, consumo reativo excedente), negativo é retenção de tributos federais ou
-devolução ao cliente. A base não permite separar as duas naturezas, por isso é uma coluna só.
+`[Livres]` O P × Q fecha no **total faturado**, não na Soma das Receitas (decisão de 11/12/2026, implementada em
+14/12/2026). As duas faturas recebidas mostraram que o total faturado é reconciliável item a item: ele é a Soma das
+Receitas menos os subsídios creditados (que não estão nos campos de receita), mais o ICMS DEVEC, mais as cobranças
+fora da tarifa e menos as retenções. Os créditos entram na receita das linhas e o ICMS DEVEC e `Outros` viram
+linhas não tarifáveis no Passo 7c. `Outros` **pode ser negativo** — positivo é cobrança fora da tarifa (CIP,
+consumo reativo excedente), negativo é retenção de tributos federais ou devolução ao cliente. A base não permite
+separar as duas naturezas, por isso é uma linha só.
 
 `[Cativos]` Segue a regra de 02/12/2026: a receita é a soma das colunas e o `total_fat` não entra (P16).
 
@@ -338,6 +339,40 @@ cativos:
 `[CE]` out/2026: 76 documentos geram 2ª passada (0,43 MR$ em módulo, 0,03 MR$ líquido); 58 documentos a
 confirmar (2 de acessante, 56 de desconto sem subsídio informado, 8,11 MR$ de receita tarifável).
 
+## Passo 7c — Créditos da Base de Subsídios e fechamento no total faturado
+
+Os **livres fecham no total faturado** (`TOTAL_FAT`): é o que o Informe de Gestão dos livres acompanha, e ele traz
+receita que não está em coluna nenhuma da base (decisão de 11/12/2026, implementada em 14/12/2026). Os **cativos
+seguem fechando na soma das colunas de receita**, que é a referência do Informe para eles.
+
+Dois subsídios estão no total faturado e não nas colunas de receita: a energia foi cobrada pela tarifa cheia e o
+subsídio veio como crédito na fatura do mês seguinte. É a regra: o crédito do mês se refere ao mês anterior e
+entra nos grupos do mês corrente. A Base de Subsídios usada é a da referência (`src/subsidios`,
+`<UF>_<tipo>_<referência>.csv`, nomeada pelo mês de aplicação, P37).
+
+| Crédito | Regra | Onde aparece |
+|---|---|---|
+| Isenção APE | Energia alocada no arquivo de autoprodutor × (tarifa do livre − tarifa APE), item a item; primeiro na ponta, o resto na fora ponta; sem limite ao consumo do mês (conferido na fatura `702000811180`) | A receita da linha cai pelo valor sem tributos e o bloco 2 tira o mesmo valor dos itens (Passo 9). Os tributos do crédito viram linhas negativas de ICMS, PIS e COFINS |
+| Fonte incentivada | Percentual do arquivo × fio (PRORET 7.1, §38), só nas contas sem `SUBSCARFI` e cobradas pela tarifa cheia; sem tributos | A receita da linha cai e a 1ª passada absorve no Fio A e Fio B |
+
+Os tributos do crédito de autoprodutor usam o fator tributos ÷ (receita + `SUBSCARFI`), mediana da categoria
+tarifária (mediana dos livres quando a categoria tem menos de 20 contas): a receita da base vem sem o desconto de
+fonte incentivada, mas os tributos são calculados antes dele.
+
+Depois, o que está no total faturado sem coluna de receita vira linha não tarifável:
+
+| Linha | O que é |
+|---|---|
+| ICMS DEVEC (`ICMS_DEVEC`) | Documentos só com `TOTAL_FAT`, sem quantidade, receita ou tributo (P7). Na consolidação, vai para a coluna ICMS |
+| Outros (`OUTROS`) | O que sobra do `TOTAL_FAT` de cada documento: CIP e reativo excedente (positivo), retenção de tributos federais ou devolução ao cliente (negativo). Uma coluna só, pode ser negativa: a base não separa as naturezas |
+
+Indicador: `Outros` em valor absoluto ÷ total faturado mede o que não está atribuído a nenhuma parcela nomeada;
+o líquido pode ficar perto de zero com erros de sinais opostos. `[RJ]` out/2026: 2,38 MR$ líquido e 12,95 MR$ em
+valor absoluto (7,8% do total faturado), com 10,23 MR$ de isenção APE sem tributos (3,81 MR$ de tributos do
+crédito), 3,08 MR$ de crédito de fonte incentivada e 21,90 MR$ de ICMS DEVEC.
+
+---
+
 ## Passo 8 — Agrupar
 
 Uma linha da saída por grupo, com as chaves de grupo de SP: classe principal + categoria tarifária + operação
@@ -357,8 +392,8 @@ Não há faixas de benefício social nos livres; as colunas da Tarifa Social fic
 
 | Etapa | Regra |
 |---|---|
-| Isenção APE | Energia alocada ao autoprodutor na Base de Subsídios (`src/subsidios`, arquivo do mês de consumo), abatida primeiro na ponta e o resto na fora ponta, limitada ao consumo. Sai do bloco 1 a quantidade alocada × (tarifa do livre − tarifa APE), item a item e camada a camada: `TUSD Subsidio`, `TUSD_CDE`, `TUSD_CDE_COVID`, `TUSD_PROINFA` e `TUSD_PeD`. `[RJ]` vigência 2026: A2 e A3 87,96; A3a e A4 134,41; AS 165,38 R$/MWh, igual nos dois postos — por isso a ordem de alocação não altera o valor, só a abertura por posto. `[RJ]` a usina de Angra segue pelo regime APE identificado pela tarifa |
-| Desconto de fonte incentivada | Percentual da Base de Subsídios aplicado sobre o **fio** (PRORET 7.1, §38): na demanda e, na modalidade Verde, também na energia de ponta. Onde o `SUBSCARFI` já vem preenchido o desconto está na receita e vale a 1ª passada atual; onde vem zero, o desconto é concedido como crédito retroativo e entra por aqui (P32). O faturamento calcula esse crédito sobre a TUSD cheia da demanda; o P × Q aplica a regra da ANEEL e a diferença aparece em `Outros` (P33) |
+| Isenção APE | Duas origens, na mesma coluna (`Ajuste regime APE`): `[RJ]` Angra, identificada pela tarifa APE aplicada (Passo 4c), com a isenção já na receita; e os autoprodutores da Base de Subsídios, cujo crédito entra na receita no Passo 7c. Nos dois casos sai do bloco 1, item a item e camada a camada, a quantidade × (tarifa do livre − tarifa APE): `TUSD Subsidio`, `TUSD_CDE`, `TUSD_CDE_COVID`, `TUSD_PROINFA` e `TUSD_PeD`. `[RJ]` vigência 2026: A2 e A3 87,96; A3a e A4 134,41; AS 165,38 R$/MWh, igual nos dois postos |
+| Desconto de fonte incentivada (1ª passada) | O que separa o bloco 1 da receita é absorvido só pelo Fio A e Fio B (PRORET 7.1, §38). Inclui o desconto que já vem na receita (`SUBSCARFI`) e o crédito da Base de Subsídios das contas sem `SUBSCARFI`, que entra na receita no Passo 7c |
 | 2ª passada | O que sobra é distribuído proporcionalmente entre todos os itens do grupo, até o total igualar a receita. Distribuidoras e TE das permissionárias (regime `uniforme`) só têm esta etapa |
 
 O tamanho da 2ª passada é o indicador de qualidade do processo (out/2026: `[CE]` 0,03 MR$ líquida, 0,11 MR$ bruta;
@@ -486,7 +521,8 @@ diferentes.
 
 A aba Conferencia concilia o total gravado com a receita total do P × Q (diferença zero) e abre a coluna Outros
 por lançamento. Outros recebe as linhas tarifárias sem tarifa, a receita do CNR e o resíduo sem item tarifário —
-nenhum deles tem item tarifário; o `TOTAL_FAT` não entra.
+nenhum deles tem item tarifário. `[Livres]` Outros recebe também a linha `OUTROS` do Passo 7c (o que sobra do
+`TOTAL_FAT`), e o ICMS DEVEC vai para a coluna ICMS. `[Cativos]` o `total_fat` não entra.
 
 # Inferências (livres e cativos)
 
