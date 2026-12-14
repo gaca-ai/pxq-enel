@@ -56,12 +56,12 @@ LINHAS = [
 ]
 COM_PCT = {"TAR", "F1", "TS", "IRR", "APE", "FI", "EXP", "NEXP"}
 
-# adjustment columns of the componentes table: old and new names (renaming of 11/12/2026)
+# calculation columns of the componentes table: current and previous names (renaming of 14/12/2026)
 AJUSTES = {
-    "TS":  ["Desconto Tarifa Social", "Ajuste Tarifa Social (R$)"],
-    "IRR": ["Desconto irrigação e aquicultura", "Ajuste irrigação e aquicultura (R$)"],
-    "APE": ["Isenção APE", "Ajuste regime APE (R$)"],
-    "FI":  ["Desconto Fonte Incentivada", "Ajuste 1ª passada (R$)"],
+    "TS":  ["Desconto Tarifa Social (R$)", "Ajuste Tarifa Social (R$)"],
+    "IRR": ["Desconto irrigação e aquicultura (R$)", "Ajuste irrigação e aquicultura (R$)"],
+    "APE": ["Isenção autoprodutor – APE (R$)", "Ajuste regime APE (R$)"],
+    "FI":  ["Desconto fonte incentivada (R$)", "Ajuste 1ª passada (R$)"],
 }
 COL_BLOCO1 = ["Bloco 1", "VALOR CALCULADO (bloco 1)"]
 

@@ -34,7 +34,7 @@
 #
 # Lista de excecoes em Excel, para o faturamento: so os documentos (e grupos dos demais BT) que geram 2a
 # passada (P x Q fora de 3% / R$ 1 da receita, ou chave sem tarifa), com o motivo
-# (`2-Checks/lista_excecoes/excecoes_cativo_<UF>_<ref>.xlsx`, aba "Docs 2a passada"). As inferencias que explicam
+# (`2-Checks/lista_excecoes/excecoes_cativo_<UF>_<ref>.xlsx`, aba "Docs não explicado"). As inferencias que explicam
 # a receita nao geram 2a passada: ficam abertas no P x Q (coluna "Inferência"); o Resumo traz todas, separadas em
 # "A confirmar" (a base diverge: Tarifa Social faturada como Desconto Social, GD em classe diferente da base) e
 # "Regra de faturamento"; a aba "Inferências" traz so as a confirmar, AT documento a documento e BT agrupado (os
@@ -181,7 +181,8 @@ base[NUM + COLS_SCEE] = base[NUM + COLS_SCEE].astype("float64")
 # the 2nd pass; the revenue goes to the line "CNR" (billing type CNR) with the non-tariff entries. Grouped here by
 # the layout codes; the number of documents and the revenue of each document feed the summaries
 CNR_COD = ["tipo_arquivo", "classe_consumo", "subgrupo_tarifa", "subconjunto"]
-cnr = pd.read_parquet(ARQ_CNR, columns=CNR_COD + NUM)
+cnr = pd.read_parquet(ARQ_CNR, columns=["opbel", "modal_tarifaria"] + CNR_COD + NUM)
+cnr["opbel"] = cnr["opbel"].astype("int64")
 cnr[NUM] = cnr[NUM].astype("float64")
 COLS_RECEITA_BASE = list(ENERGIA.values()) + list(DEMANDA.values()) + NAO_TARIFAVEIS
 RECEITA_CNR = cnr[COLS_RECEITA_BASE].to_numpy().sum()
@@ -189,7 +190,7 @@ RECEITA_CNR_MODULO = cnr[COLS_RECEITA_BASE].sum(axis=1).abs().sum()
 cnr["RECEITA_CNR"] = cnr[list(ENERGIA.values()) + list(DEMANDA.values())].sum(axis=1)   # energy and demand revenue
 cnr["CONSUMO_CNR"] = cnr[list(ENERGIA)].sum(axis=1)                                      # kWh
 cnr["N_DOCS"], cnr["ORIGEM"], cnr["CLASSE_GD"] = 1, "DOCUMENTO", ""
-cnr_g = cnr.groupby(CNR_COD + ["ORIGEM", "CLASSE_GD"], as_index=False).sum()
+cnr_g = cnr.drop(columns=["opbel", "modal_tarifaria"]).groupby(CNR_COD + ["ORIGEM", "CLASSE_GD"], as_index=False).sum()
 # revenue of the base = sum of the energy-related columns (02/12/2026); total_fat is informative only (P28)
 RECEITA_BASE = base[list(ENERGIA.values()) + list(DEMANDA.values()) + NAO_TARIFAVEIS].to_numpy().sum() + RECEITA_CNR
 TOTAL_FAT_BASE = base["total_fat"].sum() + cnr["total_fat"].sum()
@@ -780,10 +781,12 @@ for c in ["ENERGIA_MWH", "CONSUMO_MIN_INFERIDO_MWH", "DEMANDA_MW", "RECEITA_DEMA
 # ## Passo 6 - Itens, camadas e 2a passada
 #
 # Pela linearidade do P x Q, a abertura por item e exata no nivel da chave: quantidade valorizada somada
-# por vigencia x chave, vezes a tarifa de cada item nas 4 camadas. A 2a passada fecha cada grupo (tipo de
-# faturamento x GD x classe de GD x chave sem posto x vigencia) na receita, proporcionalmente a todos os itens e camadas
-# (TA = BE + CVA + FIN se mantem). As colunas de identificacao do layout (tipo de arquivo, classe SAMP,
-# subgrupo SAMP, subconjunto, origem e coluna da base) so detalham as linhas: o fator e o do grupo.
+# por vigencia x chave, vezes a tarifa de cada item nas 4 camadas. O nao explicado fecha cada documento (fatura) na
+# propria receita (decisao de 14/12/2026, base unica cliente a cliente): fator = receita do documento / valor
+# calculado do documento (tarifa homologada menos os descontos da Tarifa Social e da irrigacao), o mesmo em todos os
+# itens e camadas do documento (TA = BE + CVA + FIN se mantem). Documento sem valor pela tarifa fica com a receita
+# como receita sem item tarifario. Os grupos somam os seus documentos: as saidas por grupo sao a soma da base por
+# fatura (Passo 11).
 
 # %%
 # the GD class (GD I/II/III inferred by revenue, GD0 otherwise) closes on its own: the unexplained revenue of
@@ -820,13 +823,29 @@ def abre_itens(lin):
                                                lin["SUBCLASSE"].astype(str)))
     lin["QTD_TS"] = np.where(lin["AJUSTE_TS"] != 0, lin["QTD_VAL"], 0.0)
     lin["QTD_IRR"] = lin["QTD_VAL"] * lin["PCT_IRRIGACAO"]            # reduction of irrigation, in MWh
-    g = lin.groupby(GRUPO + ["SUBCLASSE", "POSTO", "UNIDADE"] + DETALHE_LAYOUT, dropna=False, observed=True).agg(
+    chaves = GRUPO + ["SUBCLASSE", "POSTO", "UNIDADE"] + DETALHE_LAYOUT
+    gb = lin.groupby(chaves, dropna=False, observed=True, sort=True)
+    gid = gb.ngroup().to_numpy()
+    g = gb.agg(
         QTD=("QTD", "sum"), QTD_VAL=("QTD_VAL", "sum"), QTD_TS=("QTD_TS", "sum"), QTD_IRR=("QTD_IRR", "sum"), REC=("REC", "sum"),
         MIN_INF=("CONSUMO_MIN_INFERIDO", "sum"), N_DOCS=("N_DOCS", "sum")).reset_index()
     for c in g.columns[g.dtypes == "category"]:
         g[c] = g[c].astype(str)
     partes = [g]
     w = pesos_scee(g)
+    # closing factor of each document (decision of 14/12/2026): document revenue / document calculated value
+    ta_g = (TAR_ITENS.xs("TA", level="CAMADA").reindex(pd.MultiIndex.from_frame(g[["VIGENCIA"] + CHAVE]))
+            .fillna(0.0).values * w).sum(axis=1)
+    qb = (lin["QTD_VAL"] - lin["QTD_TS"] - lin["QTD_IRR"]).to_numpy()
+    pxq_l = qb * ta_g[gid]
+    ids = lin["ID"].to_numpy()
+    pxq_doc = pd.Series(pxq_l).groupby(ids).transform("sum").to_numpy()
+    rec_l = lin["REC"].to_numpy()
+    rec_doc = pd.Series(rec_l).groupby(ids).transform("sum").to_numpy()
+    ok = np.abs(pxq_doc) > 1e-9
+    fator_l = np.where(ok, rec_doc / np.where(ok, pxq_doc, 1.0), 0.0)
+    g["QTD_FECHADA"] = pd.Series(qb * fator_l).groupby(gid).sum().reindex(range(len(g))).fillna(0.0).to_numpy()
+    g["SEM_ITEM"] = pd.Series(np.where(ok, 0.0, rec_l)).groupby(gid).sum().reindex(range(len(g))).fillna(0.0).to_numpy()
     for camada in CAMADAS:
         t = TAR_ITENS.xs(camada, level="CAMADA").reindex(
             pd.MultiIndex.from_frame(g[["VIGENCIA"] + CHAVE])).fillna(0.0).values * w
@@ -834,24 +853,26 @@ def abre_itens(lin):
         partes.append(pd.DataFrame(-g["QTD_TS"].values[:, None] * t, columns=[f"{camada}|AJTS|{i}" for i in ITENS]))
         partes.append(pd.DataFrame(-g["QTD_IRR"].values[:, None] * t, columns=[f"{camada}|AJIR|{i}" for i in ITENS]))
     res = pd.concat(partes, axis=1)
-    # 2nd pass by group: factor = revenue / (block 1 + TS and irrigation adjustments), same factor on every item
-    # and layer
+    # unexplained by document: the closed quantity (quantity x factor of its document) times the tariff of each
+    # item and layer; documents without a value by the tariff keep their revenue as revenue without tariff item
     cols_ta = [f"TA|{b}|{i}" for b in ("BL1", "AJTS", "AJIR") for i in ITENS]
     res["PXQ_TA"] = res[cols_ta].sum(axis=1)
-    grp = res.groupby(GRUPO, dropna=False)[["REC", "PXQ_TA"]].transform("sum")
-    fator = np.where(grp["PXQ_TA"].abs() > 1e-9, grp["REC"] / grp["PXQ_TA"], np.nan)
-    res["SEGUNDA_PASSADA"] = np.where(np.isnan(fator), 0.0, res["PXQ_TA"] * (fator - 1))
-    res["RESIDUO_NAO_AJUSTAVEL"] = np.where(np.isnan(fator), res["REC"], 0.0)
     bl2 = {}
     for camada in CAMADAS:
-        for i in ITENS:
-            base_i = res[f"{camada}|BL1|{i}"] + res[f"{camada}|AJTS|{i}"] + res[f"{camada}|AJIR|{i}"]
-            bl2[f"{camada}|BL2|{i}"] = np.where(np.isnan(fator), 0.0, base_i * fator)
-    return pd.concat([res, pd.DataFrame(bl2)], axis=1)
+        t = TAR_ITENS.xs(camada, level="CAMADA").reindex(
+            pd.MultiIndex.from_frame(g[["VIGENCIA"] + CHAVE])).fillna(0.0).values * w
+        for k, i in enumerate(ITENS):
+            bl2[f"{camada}|BL2|{i}"] = g["QTD_FECHADA"].to_numpy() * t[:, k]
+    res = pd.concat([res, pd.DataFrame(bl2)], axis=1)
+    # unexplained = closed value - calculated value (a document without value by the tariff loses its calculated
+    # value, if any, and keeps the revenue as revenue without tariff item)
+    res["SEGUNDA_PASSADA"] = res[[f"TA|BL2|{i}" for i in ITENS]].sum(axis=1) - res["PXQ_TA"]
+    res["RESIDUO_NAO_AJUSTAVEL"] = res["SEM_ITEM"]
+    return res
 
 
 itens = abre_itens(lin)
-print(f"Abertura por item: {len(itens):,} linhas | 2a passada liquida "
+print(f"Abertura por item: {len(itens):,} linhas | nao explicado liquido "
       f"{itens['SEGUNDA_PASSADA'].sum() / 1e6:,.2f} MR$ | residuo nao ajustavel "
       f"{itens['RESIDUO_NAO_AJUSTAVEL'].sum() / 1e6:,.2f} MR$")
 
@@ -873,11 +894,11 @@ print(f"Abertura por item: {len(itens):,} linhas | 2a passada liquida "
 # | Consumo TUSD e Consumo TE (kWh) | energia faturada (o cativo paga as duas parcelas); TOTAL CONSUMO conta a energia uma vez |
 # | Energia com TUSD e com TE (kWh) | energia valorizada (inclui o consumo minimo inferido do GD) |
 # | Regime de ajuste | "uniforme" (2a passada proporcional em todos os itens) |
-# | Ajuste Tarifa Social (R$) | faixa gratuita da Tarifa Social (negativo) |
+# | Desconto Tarifa Social (R$) | faixa gratuita da Tarifa Social (negativo) |
 # | Tipo de mercado (MR) | coluna nova: TipoMercado do Mercado Receita (Regular, Refaturamento - Regular, Sistema de Compensação GD I/II/III/GD0, "- Refaturamento", "- SCEE") |
 # | Inferência | coluna nova: o que foi inferido para explicar a receita (vazio = faturado como na base) |
 # | Linhas SCEE | encargo da classe de GD sobre a energia compensada: sem receita propria (a receita esta na linha de energia do mesmo grupo), quantidade em "Energia com TUSD" |
-# | Ajuste irrigação e aquicultura (R$) | reducao do horario reservado (negativo); zerado nos livres |
+# | Desconto irrigação e aquicultura (R$) | reducao do horario reservado (negativo); zerado nos livres |
 # | APE, % desconto no fio e 1a passada | zerados (nao se aplicam ao cativo) |
 
 # %%
@@ -999,15 +1020,15 @@ ROTULO = {"TIPO_MERCADO": "Tipo de mercado (MR)", "INFERENCIA": "Inferência","S
           "TOTAL_CONSUMO": "TOTAL CONSUMO", "TOTAL_DEMANDA": "TOTAL DEMANDA",
           "RECEITA_BRL": "RECEITA DE FORNECIMENTO",
           "CALCULADO_TA": "VALOR CALCULADO (bloco 1)", "DIFERENCA_BRL": "DIFERENÇA (R$)",
-          "PCT_AJUSTE": "DIFERENÇA (%)", "REGIME": "Regime de ajuste",
+          "PCT_AJUSTE": "DIFERENÇA (%)", "REGIME": "Regime de cálculo",
           "DESC_FIO": "% de desconto no fio",
-          "AJUSTE_1A_PASSADA_BRL": "Ajuste 1ª passada (R$)",
-          "AJUSTE_2A_PASSADA_BRL": "Ajuste 2ª passada (R$)",
+          "AJUSTE_1A_PASSADA_BRL": "Desconto fonte incentivada (R$)",
+          "AJUSTE_2A_PASSADA_BRL": "Não explicado (R$)",
           "FAIXA1_PCT": "% energia na faixa 01 (estimada pela receita)",
           "RECEITA_APE_BRL": "Receita APE incluída (desconto + complemento, R$)",
-          "AJUSTE_APE_BRL": "Ajuste regime APE (R$)",
-          "AJUSTE_TARIFA_SOCIAL_BRL": "Ajuste Tarifa Social (R$)",
-          "AJUSTE_IRRIGACAO_BRL": "Ajuste irrigação e aquicultura (R$)",
+          "AJUSTE_APE_BRL": "Isenção autoprodutor – APE (R$)",
+          "AJUSTE_TARIFA_SOCIAL_BRL": "Desconto Tarifa Social (R$)",
+          "AJUSTE_IRRIGACAO_BRL": "Desconto irrigação e aquicultura (R$)",
           "TARIFAVEL_TXT": "Tarifável?",
           "ENERGIA_COM_TUSD": "Energia com TUSD (kWh)", "ENERGIA_COM_TE": "Energia com TE (kWh)"}
 ENERGIA_DEVIDA = ["ENERGIA_COM_TUSD", "ENERGIA_COM_TE"]
@@ -1193,12 +1214,10 @@ aba_regulacao_mr.insert(0, "Source", SOURCE)
 #
 # | Conferencia | O que garante |
 # |---|---|
-# | 1. Bloco 2 = receita, grupo a grupo da 2a passada (exceto residuo nao ajustavel) | A abertura fecha no faturado |
+# | 1. Bloco 2 + receita sem item tarifario = receita (total; cada documento e conferido no Passo 11) | A abertura fecha no faturado |
 #
-# A 2a passada fecha cada grupo (tipo de faturamento x GD x classe de GD x chave sem posto x vigencia) com um
-# fator unico.
-# As linhas do layout detalham o grupo (posto, tipo de arquivo, classe e subgrupo SAMP, subconjunto, origem):
-# linha a linha, o bloco 2 nao e igual a receita; a soma do grupo e.
+# O nao explicado fecha cada documento (Passo 6); os grupos somam os seus documentos. Um documento pode ter linhas
+# em mais de um grupo (por exemplo, faixas da Tarifa Social), por isso a conferencia por grupo vale so no total.
 # | 2. TA = BE + CVA + FIN no bloco 2 | As camadas continuam coerentes depois do ajuste |
 # | 3. Tarifavel + nao tarifavel = receita da base (soma das colunas) | Nenhum real se perdeu no desdobramento |
 # | 4. Regulacao: receita e BE + CVA + FIN x Componentes | A saida de Regulacao e a mesma abertura |
@@ -1206,9 +1225,8 @@ aba_regulacao_mr.insert(0, "Source", SOURCE)
 
 # %%
 MR = 1e6
-_g = itens.assign(_BL2=itens[[f"TA|BL2|{i}" for i in ITENS]].sum(axis=1)).groupby(GRUPO, dropna=False)[
-    ["_BL2", "RESIDUO_NAO_AJUSTAVEL", "REC"]].sum()
-d1 = (_g["_BL2"] + _g["RESIDUO_NAO_AJUSTAVEL"] - _g["REC"]).abs().max()
+d1 = abs(itens[[f"TA|BL2|{i}" for i in ITENS]].to_numpy().sum() + itens["RESIDUO_NAO_AJUSTAVEL"].sum()
+         - itens["REC"].sum())
 d2 = (B2["TA"].sum(axis=1) - B2["BE"].sum(axis=1) - B2["CVA"].sum(axis=1) - B2["FIN"].sum(axis=1)).abs().max()
 tarifavel = ident["RECEITA_BRL"].sum()
 nao_tarifavel = fora["RECEITA_BRL"].sum()
@@ -1217,7 +1235,7 @@ d4 = max(abs(aba_regulacao[ROTULO["RECEITA_BRL"]].sum() - aba_componentes[ROTULO
          (aba_regulacao[COLS_ITENS_REG].sum(axis=1).iloc[:len(ident)]
           - aba_componentes[[f"[2] {i}" for i in ITENS]].sum(axis=1).iloc[:len(ident)]).abs().max())
 d5 = abs(aba_regulacao_mr[ORDEM_MR].to_numpy().sum() - B2["TA"].to_numpy().sum())
-CONFERENCIAS = {"1. bloco 2 x receita, grupo a grupo": d1, "2. TA = BE + CVA + FIN no bloco 2": d2,
+CONFERENCIAS = {"1. bloco 2 + sem item x receita, total": d1, "2. TA = BE + CVA + FIN no bloco 2": d2,
                 "3. tarifavel + nao tarifavel x receita base": d3, "4. regulacao x componentes": d4,
                 "5. regulacao MR x TA do bloco 2": d5}
 for k, v in CONFERENCIAS.items():
@@ -1236,7 +1254,7 @@ resumo = pd.Series({
     "Bloco 1 TA (MR$)": ident["CALCULADO_TA"].sum() / MR,
     "Ajuste Tarifa Social (MR$)": ident["AJUSTE_TARIFA_SOCIAL_BRL"].sum() / MR,
     "Ajuste irrigacao e aquicultura (MR$)": ident["AJUSTE_IRRIGACAO_BRL"].sum() / MR,
-    "2a passada liquida (MR$)": ident["AJUSTE_2A_PASSADA_BRL"].sum() / MR,
+    "Nao explicado liquido (MR$)": ident["AJUSTE_2A_PASSADA_BRL"].sum() / MR,
     "Residuo nao ajustavel (MR$)": ident["RESIDUO_NAO_AJUSTAVEL"].sum() / MR,
     **{f"Bloco 2 {c} (MR$)": B2[c].to_numpy().sum() / MR for c in CAMADAS},
 })
@@ -1248,7 +1266,7 @@ print(resumo.round(3).to_string())
 # So os documentos (e grupos dos demais BT) que geram 2a passada: P x Q fora de `TOL_TARIFA` da receita
 # (e diferenca de pelo menos R$ 1) ou chave sem tarifa. Um motivo por linha, o primeiro que se aplica.
 # As inferencias que explicam a receita ficam em aba propria ("Inferências"), um documento por linha, e abertas no
-# P x Q (coluna "Inferência"). Abas: Resumo (motivos e inferencias), Docs 2a passada, Inferências.
+# P x Q (coluna "Inferência"). Abas: Resumo (motivos e inferencias), Docs não explicado, Inferências.
 
 # %%
 sem_chave = out["SUBGRUPO"].astype(str).isin(["", "nan"]) | out["MODALIDADE"].astype(str).isin(["", "nan"]) \
@@ -1331,7 +1349,7 @@ _partes = [
 out["INFERENCIA_DOC"] = [" + ".join(p for p in t if p) for t in zip(*_partes)]
 _inf = out[out["INFERENCIA_DOC"] != ""]
 _todas = (lista_documentos(_inf, _inf["INFERENCIA_DOC"]).rename(columns={"Motivo": "Inferência"})
-          .assign(**{"Gera 2ª passada": (_inf["MOTIVO"] != "").values}))
+          .assign(**{"Gera não explicado": (_inf["MOTIVO"] != "").values}))
 res_inf = resumo_lista(_todas, "Inferência")
 # CNR (TOI) documents are not valued by the tariff and are not in the lists: one row with their documents and revenue
 # (MR$; the revenue of the CNR line goes in "Receita tarifável", difference zero by construction)
@@ -1352,7 +1370,7 @@ _chaves_bt = ["Source", "Distribuidora", "Inferência", "Tipo de arquivo", "Tipo
 _bt = (_conf[~_at].groupby(_chaves_bt, dropna=False)
        .agg(**{c: (c, "sum") for c in ["Qtd. documentos", "Energia (MWh)", "Demanda (MW)", "Receita tarifável (R$)",
                                         "Valor pela tarifa (R$)", "Diferença (R$)", "Total faturado (R$)"]},
-            **{"Gera 2ª passada": ("Gera 2ª passada", "any")}).reset_index()
+            **{"Gera não explicado": ("Gera não explicado", "any")}).reset_index()
        .assign(Origem="AGRUPADO", Detalhe="documentos em " + ARQ_INFERENCIAS.name))
 _bt["Tarifa implícita (R$/MWh)"] = _bt["Receita tarifável (R$)"] / _bt["Energia (MWh)"].where(_bt["Energia (MWh)"] != 0)
 inferencias = pd.concat([_conf[_at], _bt.reindex(columns=_conf.columns)], ignore_index=True)
@@ -1429,7 +1447,7 @@ with pd.ExcelWriter(ARQ_EXCECOES) as xw:
     catalogo_inferencias.grava_leia_me(xw, "Cativos")
     res_exc.to_excel(xw, sheet_name="Resumo")
     res_inf.to_excel(xw, sheet_name="Resumo", startrow=len(res_exc) + 3)
-    para_leitura(excecoes.head(1_000_000)).to_excel(xw, sheet_name="Docs 2a passada", index=False)
+    para_leitura(excecoes.head(1_000_000)).to_excel(xw, sheet_name="Docs não explicado", index=False)
     para_leitura(inferencias.head(1_000_000)).to_excel(xw, sheet_name="Inferências", index=False)
 para_leitura(_conf[~_at]).astype({"Documento": "float64"}).to_parquet(ARQ_INFERENCIAS, index=False)
 print(f"\ngravado: {DIR_SAIDA} ({', '.join(f'cativo_{n}' for n in list(TABELAS) + ['conferencia_informe', 'controle'])})")
@@ -1440,27 +1458,24 @@ if max(len(excecoes), len(inferencias)) > 1_000_000:
 
 
 # %% [markdown]
-# ## Passo 11 - Abertura por documento no formato do Mercado Receita
+# ## Passo 11 - Base cliente a cliente (base unica)
 #
-# Uma linha por documento (fatura) x dimensoes do Mercado Receita, com as colunas do `regulacao_mr` e o total
-# da 2a passada. Diferente das outras saidas, a 2a passada fecha cada documento na propria receita (decisao de
-# 07/12/2026): fator = receita do documento / P x Q do documento (bloco 1 + ajustes da Tarifa Social e da
-# irrigacao), o mesmo em todos os itens e camadas; documento sem valor pela tarifa fica com a receita como
-# residuo. O demais BT entra em linhas agrupadas (sem numero de documento, com a quantidade de documentos).
-# Somas: receita e quantidades iguais as do `regulacao_mr`; colunas do MR + residuo = receita. Gravado em lotes
-# (`cativos_por_fatura_mr.parquet`) e consolidado com os livres pelo `06_relatorio_por_fatura.py`.
+# Uma linha por documento (fatura) x dimensoes do Mercado Receita x tipo de linha (decisao de 14/12/2026), no
+# layout comum aos livres (`3-Py/lib/base_por_fatura.py`). As linhas tarifaveis trazem o calculo (valor tarifa
+# homologada, descontos, nao explicado e receita sem item tarifario) e os itens do Mercado Receita; as demais
+# (ICMS, PIS, COFINS, bandeira, UD/ER, CNR e linhas sem tarifa) trazem so a receita. O demais BT entra em linhas
+# agrupadas (sem numero de documento, com a quantidade de documentos). Somas: a base inteira = receita da base
+# (Soma das Receitas, referencia do Informe de Gestao dos cativos); as linhas tarifaveis = `regulacao_mr`, coluna a
+# coluna, e o nao explicado = o dos grupos (as saidas por grupo sao a soma desta base). Gravada em lotes em
+# `cativos_por_fatura.parquet`.
 
 # %%
 import pyarrow as pa
 import pyarrow.parquet as pq
+import base_por_fatura as bpf  # noqa: E402
 
-ARQ_DOCUMENTOS_MR = DIR_SAIDA / "cativos_por_fatura_mr.parquet"
-LINHAS_POR_LOTE = 200_000
-# control columns of the per-document opening, the same in the livres (zero where they do not apply)
-COLS_CONTROLE_DOC = {"BLOCO1": "Valor calculado (bloco 1)", "AJ_TS": "Ajuste Tarifa Social (R$)",
-                     "AJ_IRR": "Ajuste irrigação e aquicultura (R$)", "AJ_APE": "Ajuste regime APE (R$)",
-                     "AJ_1A": "Ajuste 1ª passada (R$)", "SEGUNDA_PASSADA": "2ª passada (R$)",
-                     "RESIDUO": "Resíduo sem item tarifário (R$)"}
+ARQ_POR_FATURA = DIR_SAIDA / bpf.ARQUIVO["Cativos"]
+LINHAS_POR_LOTE = 100_000
 # MR column of each item, per layer, as a matrix (items x MR columns): the same de-para of the regulacao_mr
 MAPA_MR = {}
 for _c in CAMADAS_REG:
@@ -1469,8 +1484,16 @@ for _c in CAMADAS_REG:
         MAPA_MR[_c][_k, ORDEM_MR.index(COL_MR[f"{_c}|BL2|{_i}"])] = 1.0
 
 
-def documentos_mr(d):
-    """Per-document opening of valued lines (all lines of each document in d) in the Mercado Receita columns."""
+DIF_DOCUMENTO = [0.0]           # largest difference between a document's tariff revenue and its calculation
+
+
+def base_do(subconjunto):
+    """Customer group of the base from the captive subset."""
+    return pd.Series(subconjunto, dtype=object).astype(str).map(bpf.BASE_DO_SUBCONJUNTO).fillna(bpf.BASES[5])
+
+
+def documentos_tarifaveis(d):
+    """Tariff rows of the valued lines (all lines of each document in d), with the calculation and the MR items."""
     d = d.copy()
     d["QTD_TS"] = np.where(d["AJUSTE_TS"] != 0, d["QTD_VAL"], 0.0)
     d["QTD_IRR"] = d["QTD_VAL"] * d["PCT_IRRIGACAO"]
@@ -1485,14 +1508,14 @@ def documentos_mr(d):
     rec_doc = pd.Series(d["REC"].to_numpy()).groupby(ids).transform("sum").to_numpy()
     ok = np.abs(pxq_doc) > 1e-9
     fator = np.where(ok, rec_doc / np.where(ok, pxq_doc, 1.0), 0.0)
-    d["BLOCO1"] = d["QTD_VAL"].to_numpy() * ta
-    d["AJ_TS"] = -d["QTD_TS"].to_numpy() * ta
-    d["AJ_IRR"] = -d["QTD_IRR"].to_numpy() * ta
-    d["AJ_APE"] = 0.0
-    d["AJ_1A"] = 0.0
-    d["TOTAL_TA"] = pxq * fator
-    d["SEGUNDA_PASSADA"] = np.where(ok, d["TOTAL_TA"] - pxq, 0.0)
-    d["RESIDUO"] = np.where(ok, 0.0, d["REC"])
+    d[bpf.HOMOLOGADA] = d["QTD_VAL"].to_numpy() * ta
+    d[bpf.TARIFA_SOCIAL] = -d["QTD_TS"].to_numpy() * ta
+    d[bpf.IRRIGACAO] = -d["QTD_IRR"].to_numpy() * ta
+    d[bpf.VALOR_APLICACAO] = pxq * fator
+    d[bpf.NAO_EXPLICADO] = d[bpf.VALOR_APLICACAO] - pxq          # same rule as the groups (Passo 6)
+    d[bpf.SEM_ITEM] = np.where(ok, 0.0, d["REC"])
+    fecha = pd.Series(d[bpf.VALOR_APLICACAO].to_numpy() + d[bpf.SEM_ITEM].to_numpy() - d["REC"].to_numpy())
+    DIF_DOCUMENTO[0] = max(DIF_DOCUMENTO[0], float(fecha.groupby(ids).sum().abs().max()))
     valores = sum(((qb * fator)[:, None] * t[c]) @ MAPA_MR[c] for c in CAMADAS_REG)
     d = identifica(d)
     d["DETALHE_MR"] = np.select([d["SCEE"].astype(str) != "", d["COL"].astype(str) == "cons_reservado_tusd"],
@@ -1504,62 +1527,141 @@ def documentos_mr(d):
     d["TE_E"] = np.where(d["SCEE"].astype(str) != "", 0.0, d["TUSD_E"])
     chaves = ["ID", "ORIGEM", "N_DOCS", "subconjunto"] + list(DIM_MR)
     for c in chaves:
-        if c != "ANOMES" and c != "N_DOCS":
+        if c not in ("ANOMES", "N_DOCS"):
             d[c] = d[c].astype(str)
-    num = ["D", "TUSD_E", "TE_E", "REC", "TOTAL_TA"] + list(COLS_CONTROLE_DOC)
+    num = ["D", "TUSD_E", "TE_E", "REC", bpf.VALOR_APLICACAO] + [c for c in bpf.CALCULO if c in d]
     x = pd.concat([d[chaves + num].reset_index(drop=True), pd.DataFrame(valores, columns=ORDEM_MR)], axis=1)
     x = x.groupby(chaves, sort=False, dropna=False).sum().reset_index()
-    x["Documento"] = pd.Series(np.where(x["ORIGEM"] == "DOCUMENTO", x["ID"], None), dtype="string")
-    x = x.drop(columns="ID").rename(columns={**DIM_MR, **COLS_CONTROLE_DOC, "ORIGEM": "Origem",
-                                             "N_DOCS": "Qtd. documentos", "subconjunto": "Subconjunto",
-                                             "REC": "RECEITA DE FORNECIMENTO",
-                                             "TOTAL_TA": "Total com Tar de aplicação"})
-    x.insert(0, "Distribuidora", UF)
-    x.insert(0, "Source", SOURCE)
-    ordem = (["Source", "Distribuidora", "Documento", "Origem", "Qtd. documentos", "Subconjunto"] + list(DIM_MR.values())
-             + ["D", "TUSD_E", "TE_E", "RECEITA DE FORNECIMENTO", "Total com Tar de aplicação"] + ORDEM_MR
-             + list(COLS_CONTROLE_DOC.values()))
-    return x[ordem]
+    x["Tipo de linha"] = bpf.TARIFAVEL
+    return x
 
 
-# documents split in batches without breaking a document (all its lines in the same batch)
+def documentos_nao_tarifaveis():
+    """Rows out of the tariff valuation, revenue only: taxes, tariff flag and UD/ER of every document (out), the
+    CNR documents (revenue of energy and demand in the line CNR, the other columns in their own rows) and the
+    tariff lines without tariff."""
+    tipo_col = {"icms": "ICMS", "pis": "PIS", "cofins": "COFINS", "receita_bandeira": "Bandeira",
+                **{r: "UD/ER" for r in ULTRAPASSAGEM.values()}}
+    cab = ["opbel", "ORIGEM", "N_DOCS", "tipo_arquivo", "classe_consumo", "modal_tarifaria", "subgrupo_tarifa",
+           "subconjunto", "CLASSE_GD"]
+    partes = []
+    for fonte, df in (("base", out), ("cnr", cnr)):
+        for col, tipo in {**tipo_col, **({"RECEITA_CNR": "CNR"} if fonte == "cnr" else {})}.items():
+            m = df[col].abs() > 1e-9
+            if not m.any():
+                continue
+            p = df.loc[m, [c for c in cab if c in df]].copy()
+            p["REC"], p["Tipo de linha"] = df.loc[m, col].to_numpy(), tipo
+            p["TUSD_E"] = df.loc[m, "CONSUMO_CNR"].to_numpy() / 1000.0 if tipo == "CNR" else 0.0
+            partes.append(p)
+    st = lin[lin["T"].isna()]
+    if len(st):
+        p = st.groupby(["ID", "ORIGEM", "N_DOCS", "tipo_arquivo", "classe_consumo", "subgrupo_tarifa",
+                        "subconjunto"], observed=True, dropna=False).agg(REC=("REC", "sum")).reset_index()
+        p = p.rename(columns={"ID": "opbel"})
+        _cab = out.drop_duplicates("opbel").set_index("opbel")
+        p["modal_tarifaria"] = p["opbel"].map(_cab["modal_tarifaria"].astype(str)).to_numpy()
+        p["CLASSE_GD"] = p["opbel"].map(_cab["CLASSE_GD"].astype(str)).to_numpy()
+        p["Tipo de linha"], p["TUSD_E"] = "Sem tarifa", 0.0
+        partes.append(p)
+    x = pd.concat(partes, ignore_index=True)
+    for c in x.columns[x.dtypes == "category"]:
+        x[c] = x[c].astype(str)
+    return x
+
+
+def identifica_nao_tarifaveis(x):
+    """Mercado Receita dimensions of a batch of the rows out of the tariff valuation."""
+    x = x.copy()
+    x["CLASSE_GD"] = x["CLASSE_GD"].astype(object).where(x["CLASSE_GD"].notna(), "").astype(str) \
+        if "CLASSE_GD" in x else ""
+    x["N_DOCS"] = x["N_DOCS"].fillna(1).astype("int64")
+    x["ORIGEM"] = x["ORIGEM"].astype(object).where(x["ORIGEM"].notna(), "DOCUMENTO").astype(str)
+    x = identifica(x)
+    sg = x["subgrupo_tarifa"].astype(str).map(lambda c: SUBGRUPOS.get(c, (None,) * 4))
+    attrs = pd.DataFrame(sg.tolist(), index=x.index, columns=["SUBGRUPO", "CLASSE", "SUBCLASSE", "SOCIAL"])
+    x = pd.concat([x, attrs], axis=1)
+    x["MODALIDADE"] = x["modal_tarifaria"].astype(str).map(MODALIDADES)
+    x.loc[x["Tipo de linha"] == "CNR", "TIPO_MERCADO"] = "Regular"
+    x["INFERENCIA"] = np.where(x["Tipo de linha"] == "CNR", INF_CNR, "")
+    x["DETALHE_MR"], x["AGENTE_MR"], x["POSTO"], x["OPCAO_MR"] = NSA, NSA, NSA, "CATIVO"
+    x["ANOMES"] = pd.Timestamp(f"{REF}-01")
+    x["ID"] = x["opbel"]
+    return x
+
+
+def no_layout(x):
+    """Common layout of the base (3-Py/lib/base_por_fatura.py)."""
+    x = x.copy()
+    doc = x["ORIGEM"].astype(str) == "DOCUMENTO"
+    x["Documento"] = pd.Series(np.where(doc, x["ID"].astype(str), None), index=x.index, dtype="string")
+    x = x.rename(columns={**DIM_MR, "ORIGEM": "Origem", "N_DOCS": "Qtd. documentos", "subconjunto": "Subconjunto",
+                          "REC": bpf.RECEITA})
+    x["Processo"], x["Source"], x["Distribuidora"] = "Cativos", SOURCE, UF
+    x["Base"] = base_do(x["Subconjunto"]).to_numpy()
+    return bpf.padroniza(x, ORDEM_MR)
+
+
+# tariff rows in batches without breaking a document (all its lines in the same batch), then the other rows
 _val = lin[lin["T"].notna()].sort_values("ID", kind="stable").reset_index(drop=True)
 _por_id = _val.groupby("ID", sort=False).size()
 _lote_id = (_por_id.cumsum().to_numpy() - 1) // LINHAS_POR_LOTE
 _lote = np.repeat(_lote_id, _por_id.to_numpy())
-_tot = {}
-_escritor, _esquema, _linhas_doc = None, None, 0
-for _k in np.unique(_lote):
-    _x = documentos_mr(_val[_lote == _k])
-    _tab = pa.Table.from_pandas(_x, preserve_index=False) if _esquema is None else \
-        pa.Table.from_pandas(_x, schema=_esquema, preserve_index=False)
+_tot, _tot_tipo = {}, {}
+_escritor, _esquema, _linhas_doc, _dif_linhas = None, None, 0, 0.0
+
+
+def _grava(x):
+    """Write a batch and keep the totals for the checks."""
+    global _escritor, _esquema, _linhas_doc, _dif_linhas
+    tab = pa.Table.from_pandas(x, preserve_index=False) if _esquema is None else \
+        pa.Table.from_pandas(x, schema=_esquema, preserve_index=False)
     if _escritor is None:
-        _esquema = _tab.schema
-        _escritor = pq.ParquetWriter(ARQ_DOCUMENTOS_MR, _esquema)
-    _escritor.write_table(_tab)
-    _linhas_doc += len(_x)
-    for _c in ["D", "TUSD_E", "TE_E", "RECEITA DE FORNECIMENTO", "Total com Tar de aplicação"] + ORDEM_MR \
-            + list(COLS_CONTROLE_DOC.values()):
-        _tot[_c] = _tot.get(_c, 0.0) + _x[_c].sum()
-if _escritor is not None:
-    _escritor.close()
+        _esquema = tab.schema
+        _escritor = pq.ParquetWriter(ARQ_POR_FATURA, _esquema)
+    _escritor.write_table(tab)
+    _linhas_doc += len(x)
+    _dif_linhas = max(_dif_linhas, bpf.confere_linhas(x))
+    tar = x["Tipo de linha"] == bpf.TARIFAVEL
+    for c in bpf.QUANTIDADES + [bpf.RECEITA, bpf.VALOR_APLICACAO] + bpf.CALCULO + ORDEM_MR:
+        _tot[c] = _tot.get(c, 0.0) + x.loc[tar, c].sum()
+    for k, v in x.groupby("Tipo de linha")[bpf.RECEITA].sum().items():
+        _tot_tipo[k] = _tot_tipo.get(k, 0.0) + v
+
+
+for _k in np.unique(_lote):
+    _grava(no_layout(documentos_tarifaveis(_val[_lote == _k])))
 del _val
 gc.collect()
+_nt = documentos_nao_tarifaveis()
+for _ini in range(0, len(_nt), LINHAS_POR_LOTE):
+    _grava(no_layout(identifica_nao_tarifaveis(_nt.iloc[_ini:_ini + LINHAS_POR_LOTE])))
+del _nt
+gc.collect()
+_escritor.close()
 
-# checks: same revenue and quantities as the regulacao_mr; MR columns + residue = revenue
-_res = _tot["Resíduo sem item tarifário (R$)"]
-_mr_doc = sum(_tot[c] for c in ORDEM_MR)
-CONF_DOC = {"receita x regulacao_mr": _tot["RECEITA DE FORNECIMENTO"] - aba_regulacao_mr["RECEITA DE FORNECIMENTO"].sum(),
-            "D x regulacao_mr": _tot["D"] - aba_regulacao_mr["D"].sum(),
-            "TUSD_E x regulacao_mr": _tot["TUSD_E"] - aba_regulacao_mr["TUSD_E"].sum(),
-            "TE_E x regulacao_mr": _tot["TE_E"] - aba_regulacao_mr["TE_E"].sum(),
-            "colunas do MR + residuo x receita": _mr_doc + _res - _tot["RECEITA DE FORNECIMENTO"],
-            "bloco 1 + ajustes + 2a passada + residuo x receita":
-                sum(_tot[c] for c in COLS_CONTROLE_DOC.values()) - _tot["RECEITA DE FORNECIMENTO"]}
-print(f"\nAbertura por documento: {_linhas_doc:,} linhas | 2a passada {_tot['2ª passada (R$)'] / 1e6:,.2f} MR$ "
-      f"(por grupo: {ident['AJUSTE_2A_PASSADA_BRL'].sum() / 1e6:,.2f}) | residuo {_res / 1e6:,.2f} MR$")
+# checks: whole base = revenue of the base; tariff rows = regulacao_mr (column by column) and groups
+_rec_total = sum(_tot_tipo.values())
+CONF_DOC = {"base inteira x receita da base (Soma das Receitas)": _rec_total - RECEITA_BASE,
+            "tarifaveis: receita x regulacao_mr": _tot[bpf.RECEITA] - aba_regulacao_mr["RECEITA DE FORNECIMENTO"].sum(),
+            "tarifaveis: D x regulacao_mr": _tot["D"] - aba_regulacao_mr["D"].sum(),
+            "tarifaveis: TUSD_E x regulacao_mr": _tot["TUSD_E"] - aba_regulacao_mr["TUSD_E"].sum(),
+            "tarifaveis: TE_E x regulacao_mr": _tot["TE_E"] - aba_regulacao_mr["TE_E"].sum(),
+            "tarifaveis: itens do MR x regulacao_mr (maior coluna)":
+                max(abs(_tot[c] - aba_regulacao_mr[c].sum()) for c in ORDEM_MR),
+            "nao explicado x grupos": _tot[bpf.NAO_EXPLICADO] - ident["AJUSTE_2A_PASSADA_BRL"].sum(),
+            "receita sem item tarifario x grupos": _tot[bpf.SEM_ITEM] - ident["RESIDUO_NAO_AJUSTAVEL"].sum(),
+            "calculo x valor a tarifa de aplicacao (maior linha)": _dif_linhas,
+            "valor a tarifa de aplicacao + sem item x receita (maior documento)": DIF_DOCUMENTO[0]}
+print(f"\nBase cliente a cliente: {_linhas_doc:,} linhas | nao explicado {_tot[bpf.NAO_EXPLICADO] / 1e6:,.2f} MR$ | "
+      f"receita sem item tarifario {_tot[bpf.SEM_ITEM] / 1e6:,.2f} MR$")
+print("  receita por tipo de linha (MR$): "
+      + "; ".join(f"{k} {v / 1e6:,.2f}" for k, v in sorted(_tot_tipo.items(), key=lambda kv: -abs(kv[1]))))
 for _k, _v in CONF_DOC.items():
-    print(f"  {_k:.<55} diferenca {_v:,.6f}")
+    print(f"  {_k:.<60} diferenca {_v:,.6f}")
 if max(abs(v) for v in CONF_DOC.values()) > TOL_CONFERENCIA:
-    raise ValueError("abertura por documento nao confere com o regulacao_mr")
-print(f"gravado: {ARQ_DOCUMENTOS_MR}")
+    raise ValueError("base cliente a cliente nao confere com as saidas por grupo")
+_antigo = DIR_SAIDA / "cativos_por_fatura_mr.parquet"      # name used until 14/12/2026
+if _antigo.exists():
+    _antigo.unlink()
+print(f"gravado: {ARQ_POR_FATURA}")

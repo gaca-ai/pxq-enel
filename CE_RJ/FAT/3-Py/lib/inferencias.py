@@ -28,7 +28,7 @@ CATALOGO = {
         "Livres", REGRA,
         "Cliente livre de fonte incentivada, com desconto no fio (TUSD) de 50% ou 100%.",
         "Tarifa de demanda cobrada abaixo da TUSD cheia da chave (desconto acima de 2%); o percentual sai da própria "
-        "tarifa. O desconto entra na 1ª passada."),
+        "tarifa. O desconto entra no cálculo do desconto de fonte incentivada."),
     "Desconto fora de 0%, 50% ou 100%": (
         "Livres", REGRA,
         "Fonte incentivada com percentual de desconto diferente dos usuais (ex.: 20%, 30%, 40%).",
@@ -55,7 +55,7 @@ CATALOGO = {
         "Cativos", REGRA,
         "Refaturamento de conta de mês anterior, cobrado pela tarifa da época da conta original.",
         "A base não traz a data da fatura original: vale a vigência cuja tarifa fica mais perto da receita, a 3%. Sem "
-        "nenhuma, vigência do mês anterior e o documento vai para Docs 2a passada."),
+        "nenhuma, vigência do mês anterior e o documento vai para Docs não explicado."),
     "Tarifa Social sem faixa gratuita": (
         "Cativos", REGRA,
         "Conta da Tarifa Social cobrada sem a faixa gratuita (toda a energia na Baixa Renda).",
@@ -99,7 +99,7 @@ CATALOGO = {
         "Cativos", REGRA,
         "Fatura complementar de consumo não registrado (CNR), emitida após o Termo de Ocorrência e Inspeção (TOI; "
         "REN 1.000/2021, art. 595), que traz o custo administrativo da inspeção. Sai da valorização pela tarifa, do ajuste "
-        "da Tarifa Social e da 2ª passada: a receita vai para a linha CNR do P × Q.",
+        "da Tarifa Social e do não explicado: a receita vai para a linha CNR do P × Q.",
         "Resíduo do total faturado (depois das receitas de energia e demanda, da bandeira e dos tributos) igual, a "
         "R$ 0,01, a um valor do custo administrativo de inspeção (item XVI da Tabela 5 das REH, tbl/servicos_cobraveis.csv) "
         "da distribuidora, em qualquer ligação. TOI de inspeção anterior a 2025 não é identificado."),
@@ -123,16 +123,16 @@ def confere(processo, usadas, a_confirmar_do_processo):
 def leia_me(processo):
     """'Leia-me' sheet of the exception list: sheets, the two types of inference and the catalog of the process."""
     linhas = [
-        ("Aba", "Resumo", "Por motivo de 2ª passada e por inferência: linhas, documentos, receita e diferença (MR$)."),
-        ("Aba", "Docs 2a passada", "Documentos que a tarifa não explica (geram 2ª passada), com o motivo."),
+        ("Aba", "Resumo", "Por motivo de não explicado e por inferência: linhas, documentos, receita e diferença (MR$)."),
+        ("Aba", "Docs não explicado", "Documentos que a tarifa não explica (geram não explicado), com o motivo."),
         ("Aba", "Inferências", "Só as inferências a confirmar, fatura a fatura" + (
             "." if processo == "Livres" else " na alta tensão; a baixa tensão comum vem agrupada, com os documentos "
                                              "no arquivo inferencias_cativo_<UF>_<ref>.parquet ao lado desta lista.")),
         ("", "", ""),
         ("Tipo de inferência", REGRA, TIPOS[REGRA]),
         ("Tipo de inferência", CONFIRMAR, TIPOS[CONFIRMAR]),
-        ("", "", "Em nenhum dos dois tipos há 2ª passada: a inferência explica a receita. O que a tarifa não explica "
-                 "está na aba Docs 2a passada."),
+        ("", "", "Em nenhum dos dois tipos há não explicado: a inferência explica a receita. O que a tarifa não explica "
+                 "está na aba Docs não explicado."),
         ("", "", ""),
     ]
     topo = pd.DataFrame(linhas, columns=["Item", "Nome", "Explicação"])

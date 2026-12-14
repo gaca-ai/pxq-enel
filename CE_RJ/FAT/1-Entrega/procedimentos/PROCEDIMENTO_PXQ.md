@@ -2,7 +2,7 @@
 
 Manual gerencial do notebook `3-Py/1-Entrega/02_Abertura_PxQ_livres.ipynb`. Cada seção corresponde a um passo e explica o
 que ele faz e por que faz. A ideia geral (bloco 1 = quantidade × tarifa homologada; bloco 2 = descontos
-regulatórios + 2ª passada, fechando com a receita) está no [README comum](../../../../common/README.md), seção 2, e
+regulatórios + não explicado, fechando com a receita) está no [README comum](../../../../common/README.md), seção 2, e
 não é repetida.
 Diferenças entre as duas distribuidoras, quando houver, vêm marcadas com `[CE]` ou `[RJ]`.
 
@@ -79,7 +79,7 @@ Na leitura (e já na padronização):
   e o mês de consumo (coluna "Válido desde"), para valorizar a receita pela TE de suprimento. `[RJ]` A TE é
   faturada na conta pai e a TUSD nas contas filhas; a energia do pai é a dos filhos menos o volume do PROINFA
   definido mensalmente. Por isso, essa energia não é somada de novo (Passo 5). Sem o arquivo, a receita da TE
-  fica sem energia e vai para a 2ª passada, com aviso. Até 14/12/2026 o documento do arquivo entrava como um
+  fica sem energia e vai para o não explicado, com aviso. Até 14/12/2026 o documento do arquivo entrava como um
   documento novo, e o `TOTAL_FAT` da TE era contado duas vezes.
 - **SD.** Cada aba do mês vira um documento (`Source` = SD), uma linha por item da fatura: TUSD ponta e fora
   ponta (kWh), demanda ponta e fora ponta (kW) e energia reativa excedente (só a receita, em
@@ -175,7 +175,7 @@ conferida pela tarifa aplicada na energia fora ponta, que não tem desconto de f
 17/31 = 0,548 na tarifa nova em 98,7% dos documentos, qualquer que seja a data do documento (mar/2026: 0); `[CE]`
 mai/2026, 9/30 = 0,30 em 100% dos documentos (abr/2026: 0). Comparada com a regra antiga e com duas alternativas
 (régua por subgrupo, regra de SP de 01/10/2026; ciclo de 30 dias até a data do documento), é a que deixa a menor
-2ª passada nos meses de reajuste (`2-Checks/proporcional/comparacao_2a_passada.csv`; `[RJ]` abr/2026: 9,89 MR$ pela
+não explicado nos meses de reajuste (`2-Checks/proporcional/comparacao_2a_passada.csv`; `[RJ]` abr/2026: 9,89 MR$ pela
 regra antiga, 0,20 pela nova). Como a ponderação é linear, TA = BE + CVA + FIN continua exata. O SD usa a mesma
 regra (`DEFASAGEM_SD_MESES`; `[RJ]` abr/2026 foi faturado com 54,8% da tarifa de 2026, o peso de mar/2026); a TE
 das permissionárias, a data do próprio arquivo. A classificação APE / fonte incentivada (Passo 4c) compara a
@@ -332,11 +332,11 @@ cativos:
 | Aba | Conteúdo |
 |---|---|
 | `Leia-me` | As abas, os dois tipos de inferência e as inferências do processo (o que significa e como é identificada), pelo catálogo `3-Py/lib/inferencias.py` |
-| `Resumo` | Por motivo de 2ª passada e por inferência: linhas, documentos, receita tarifável, diferença líquida e em módulo (MR$) |
-| `Docs 2a passada` | Só os documentos que geram 2ª passada, acima de R$ 1: `CHAVE SEM TARIFA`, `RECEITA SEM QUANTIDADE`, `TARIFA APLICADA FORA DA FAIXA DA CHAVE`; com a tarifa implícita, o valor pela tarifa e o detalhe da faixa da chave |
+| `Resumo` | Por motivo de não explicado e por inferência: linhas, documentos, receita tarifável, diferença líquida e em módulo (MR$) |
+| `Docs não explicado` | Só os documentos que geram não explicado, acima de R$ 1: `CHAVE SEM TARIFA`, `RECEITA SEM QUANTIDADE`, `TARIFA APLICADA FORA DA FAIXA DA CHAVE`; com a tarifa implícita, o valor pela tarifa e o detalhe da faixa da chave |
 | `Inferências` | Só as inferências a confirmar: acessante identificado pela tarifa e desconto de fonte incentivada inferido pela tarifa sem subsídio informado na base (`Detalhe`: desconto pela tarifa em R$) |
 
-`[CE]` out/2026: 76 documentos geram 2ª passada (0,43 MR$ em módulo, 0,03 MR$ líquido); 58 documentos a
+`[CE]` out/2026: 76 documentos geram não explicado (0,43 MR$ em módulo, 0,03 MR$ líquido); 58 documentos a
 confirmar (2 de acessante, 56 de desconto sem subsídio informado, 8,11 MR$ de receita tarifável).
 
 ## Passo 7c — Créditos da Base de Subsídios e fechamento no total faturado
@@ -353,7 +353,7 @@ entra nos grupos do mês corrente. A Base de Subsídios usada é a da referênci
 | Crédito | Regra | Onde aparece |
 |---|---|---|
 | Isenção APE | Energia alocada no arquivo de autoprodutor × (tarifa do livre − tarifa APE), item a item; primeiro na ponta, o resto na fora ponta; sem limite ao consumo do mês (conferido na fatura `702000811180`) | A receita da linha cai pelo valor sem tributos e o bloco 2 tira o mesmo valor dos itens (Passo 9). Os tributos do crédito viram linhas negativas de ICMS, PIS e COFINS |
-| Fonte incentivada | Percentual do arquivo × fio (PRORET 7.1, §38), só nas contas sem `SUBSCARFI` e cobradas pela tarifa cheia; sem tributos | A receita da linha cai e a 1ª passada absorve no Fio A e Fio B |
+| Fonte incentivada | Percentual do arquivo × fio (PRORET 7.1, §38), só nas contas sem `SUBSCARFI` e cobradas pela tarifa cheia; sem tributos | A receita da linha cai e o desconto de fonte incentivada absorve no Fio A e Fio B |
 
 Os tributos do crédito de autoprodutor usam o fator tributos ÷ (receita + `SUBSCARFI`), mediana da categoria
 tarifária (mediana dos livres quando a categoria tem menos de 20 contas): a receita da base vem sem o desconto de
@@ -388,19 +388,23 @@ principal + mercado + classe/subclasse + chave + tipo de faturamento. Correspond
 
 Não há faixas de benefício social nos livres; as colunas da Tarifa Social ficam zeradas.
 
-## Passo 9 — O bloco 2
+## Passo 9 — O cálculo: o bloco 2
+
+O cálculo é feito **documento a documento** (decisão de 14/12/2026, base única cliente a cliente): o desconto de
+fonte incentivada e o não explicado de cada fatura fecham na receita da própria fatura. Os grupos (Passo 8) somam
+os seus documentos, de modo que todas as saídas por grupo são a soma da base cliente a cliente (Passo 11).
 
 | Etapa | Regra |
 |---|---|
-| Isenção APE | Duas origens, na mesma coluna (`Ajuste regime APE`): `[RJ]` Angra, identificada pela tarifa APE aplicada (Passo 4c), com a isenção já na receita; e os autoprodutores da Base de Subsídios, cujo crédito entra na receita no Passo 7c. Nos dois casos sai do bloco 1, item a item e camada a camada, a quantidade × (tarifa do livre − tarifa APE): `TUSD Subsidio`, `TUSD_CDE`, `TUSD_CDE_COVID`, `TUSD_PROINFA` e `TUSD_PeD`. `[RJ]` vigência 2026: A2 e A3 87,96; A3a e A4 134,41; AS 165,38 R$/MWh, igual nos dois postos |
-| Desconto de fonte incentivada (1ª passada) | O que separa o bloco 1 da receita é absorvido só pelo Fio A e Fio B (PRORET 7.1, §38). Inclui o desconto que já vem na receita (`SUBSCARFI`) e o crédito da Base de Subsídios das contas sem `SUBSCARFI`, que entra na receita no Passo 7c |
-| 2ª passada | O que sobra é distribuído proporcionalmente entre todos os itens do grupo, até o total igualar a receita. Distribuidoras e TE das permissionárias (regime `uniforme`) só têm esta etapa |
+| Isenção APE | Duas origens, na mesma coluna (`Isenção autoprodutor – APE`): `[RJ]` Angra, identificada pela tarifa APE aplicada (Passo 4c), com a isenção já na receita; e os autoprodutores da Base de Subsídios, cujo crédito entra na receita no Passo 7c. Nos dois casos sai do bloco 1, item a item e camada a camada, a quantidade × (tarifa do livre − tarifa APE): `TUSD Subsidio`, `TUSD_CDE`, `TUSD_CDE_COVID`, `TUSD_PROINFA` e `TUSD_PeD`. `[RJ]` vigência 2026: A2 e A3 87,96; A3a e A4 134,41; AS 165,38 R$/MWh, igual nos dois postos |
+| Desconto de fonte incentivada | O que separa o bloco 1 da receita do documento é absorvido só pelo Fio A e Fio B (PRORET 7.1, §38). Inclui o desconto que já vem na receita (`SUBSCARFI`) e o crédito da Base de Subsídios das contas sem `SUBSCARFI`, que entra na receita no Passo 7c |
+| Não explicado | O que sobra no documento é distribuído proporcionalmente entre todos os itens das suas linhas, até o total igualar a receita do documento. Documento sem valor pela tarifa fica com a receita como receita sem item tarifário. Distribuidoras e TE das permissionárias (regime `uniforme`) só têm esta etapa |
 
-O tamanho da 2ª passada é o indicador de qualidade do processo (out/2026: `[CE]` 0,03 MR$ líquida, 0,11 MR$ bruta;
-`[RJ]` 0,004 MR$ líquida). A 1ª passada é comparada, por categoria tarifária, com o subsídio informado na base
+O tamanho do não explicado é o indicador de qualidade do processo (out/2026: `[CE]` 0,03 MR$ líquido, 0,11 MR$ bruto;
+`[RJ]` 0,001 MR$ líquido). O desconto de fonte incentivada é comparado, por categoria tarifária, com o subsídio informado na base
 (`SUBSCARFI` + `SUBSGERFI`), tolerância de 0,1 MR$:
 
-| out/2026 (MR$) | 1ª passada | Informado | Diferença |
+| out/2026 (MR$) | desconto de fonte incentivada | Informado | Diferença |
 |---|---|---|---|
 | `[CE]` livres | 19,75 | 16,81 | 2,94 |
 | `[CE]` geração | 2,90 | 0,00 | 2,90 |
@@ -413,14 +417,47 @@ A geração não tem subsídio informado na base.
 
 | Conferência | O que garante |
 |---|---|
-| Bloco 2 = receita, grupo a grupo | A abertura fecha no faturado |
+| Bloco 2 + receita sem item tarifário = receita, documento a documento (Passo 11) e no total | A abertura fecha no faturado |
 | `[Livres]` Bloco 2 + `Outros` = total faturado | A fatura fecha de ponta a ponta |
 | Abatimento ≤ receita do item | Nenhum desconto supera o que foi cobrado no item |
-| TA = BE + CVA + FIN no bloco 2 | As camadas continuam coerentes depois da 2ª passada |
+| TA = BE + CVA + FIN no bloco 2 | As camadas continuam coerentes depois do não explicado |
 | Tarifável + não tarifável = receita da base (soma das colunas) | Nenhum real se perdeu no desdobramento |
 
-Grupos com receita e bloco 1 zerado (receita sem quantidade) não têm item para receber a receita: ficam como
-resíduo não ajustável, informado.
+Documentos com receita e bloco 1 zerado (receita sem quantidade) não têm item para receber a receita: ficam como
+receita sem item tarifário, informada. Um documento pode ter linhas em mais de um grupo (por exemplo, faixas da
+Tarifa Social nos cativos); por isso o fechamento vale por documento e no total, não grupo a grupo.
+
+## Passo 11 — Base cliente a cliente (base única)
+
+Decisão de 14/12/2026: uma única fonte cliente a cliente, da qual saem todos os demais relatórios. São dois
+arquivos com o mesmo layout (`3-Py/lib/base_por_fatura.py`), que se empilham numa tabela só:
+`1-Entrega/parquet/<UF>_<ref>/livres_por_fatura.parquet` (notebook, Passo 11) e `cativos_por_fatura.parquet`
+(`04_pxq_cativo.py`, Passo 11). Uma linha por documento (fatura) × dimensões do Mercado Receita × tipo de linha.
+Os cativos do demais BT entram agrupados (sem número de documento, com a quantidade de documentos).
+
+| Bloco | Colunas |
+|---|---|
+| Identificação | `Processo` (Livres, Cativos), `Base` (1 Livres, 2 AT cativo, 3 GD, 4 Baixa renda, 5 Demais cativos), `Source`, `Distribuidora`, `Documento`, `Conta contrato` (só livres), `Origem` (DOCUMENTO ou AGRUPADO), `Qtd. documentos`, `Subconjunto` (cativos), `Tipo de linha` |
+| Dimensões do Mercado Receita | `TipoMercado`, `Modalidade`, `Subgrupo`, `Classe`, `Subclasse`, `Detalhe`, `Agente`, `Posto`, `OPÇÃO`, `AnoMes`, `Inferência` |
+| Quantidades | `D` (kW), `TUSD_E` e `TE_E` (MWh) |
+| Receita | `RECEITA DE FORNECIMENTO` (R$) |
+| Cálculo (linhas tarifáveis, R$) | `Valor à tarifa de aplicação`, `Valor tarifa homologada`, `Desconto Tarifa Social`, `Desconto irrigação e aquicultura`, `Isenção autoprodutor – APE`, `Desconto fonte incentivada`, `Não explicado`, `Receita sem item tarifário` |
+| Itens | As colunas do Mercado Receita (BE, `CVA_*`, `FinCT_*`), pelo `tbl/de_para_pxq_mr.csv`, no valor à tarifa de aplicação |
+
+Tipos de linha: `Tarifável` (com o cálculo e os itens) e, só com a receita, `ICMS`, `PIS`, `COFINS`, `ICMS DEVEC`,
+`Bandeira`, `UD/ER`, `CNR`, `Sem tarifa` e `Outros`.
+
+Em cada linha tarifável: valor tarifa homologada + descontos + isenção APE + não explicado + receita sem item
+tarifário = valor à tarifa de aplicação + receita sem item tarifário; os itens somam o valor à tarifa de
+aplicação. Em cada documento, o cálculo soma a receita das suas linhas tarifáveis.
+
+Conferências (bloqueantes): a base inteira soma o total faturado (livres) ou a soma das receitas (cativos); as
+linhas tarifáveis somam o `regulacao_mr` coluna a coluna, e o desconto de fonte incentivada, a isenção APE e o não
+explicado somam os dos grupos. A consolidação (Passo 17) repete a conferência antes de gerar o Excel.
+
+`[RJ]` out/2026: livres 20.247 linhas e 4.908 documentos (165,39 MR$ = total faturado); cativos 3.935.034 linhas
+(726,62 MR$ = soma das receitas). O P × Q dos livres em Excel, fatura a fatura, sai do
+`3-Py/2-Checks/pxq_por_fatura_xlsx.py`; os cativos passam do limite de linhas do Excel.
 
 ---
 
@@ -447,7 +484,7 @@ inteiro. Regras já definidas:
   (`2026_reajuste 24/30 + 2026_recalculo 6/30`), com as tarifas ponderadas pelos dias; no mês sem mudança de
   vigência nada muda. Conferido pela tarifa implícita no `[CE]` em ago e set/2026 (recálculo de 26/08, TE do B1
   cerca de −19%): A4 Verde fora ponta com o mesmo peso de agosto em todo documento de setembro; B1 com o peso da
-  tarifa nova crescendo com a data do documento, como o ciclo prevê. 2ª passada líquida dos cativos, `[CE]` ago e
+  tarifa nova crescendo com a data do documento, como o ciclo prevê. não explicado líquido dos cativos, `[CE]` ago e
   set/2026: 9,81 e 23,85 MR$ pela vigência da data do documento (regra antiga); 5,97 e 9,24 pelo ciclo.
   Refaturamento sem mudança (vigência identificada pela tarifa).
 - Chave pela tarifa (02/12/2026): demanda cadastrada numa chave de consumo (ex.: A4 Verde) e cobrada pela tarifa
@@ -460,7 +497,7 @@ inteiro. Regras já definidas:
   ele que o documento é identificado: no `total_fat` menos as receitas de energia e demanda, a bandeira e os
   tributos sobra exatamente esse valor (conferido a R$ 0,01, em qualquer ligação e vigência da tabela). Esses
   documentos formam o subconjunto 8, em parquet próprio (README, seção 4.1), e ficam fora da valorização pela
-  tarifa do mês, do ajuste da Tarifa Social e da 2ª passada: a energia recuperada é de vários meses, e a tarifa
+  tarifa do mês, do desconto da Tarifa Social e do não explicado: a energia recuperada é de vários meses, e a tarifa
   do mês não a explica. A receita vai para a linha `CNR` (tipo de faturamento CNR), com os não tarifáveis, e a
   energia faturada entra na coluna CONSUMO dessa linha e na conferência do Informe de Gestão. Inferência pela
   base, regra de faturamento. Documentos e receita por mês: `[CE]` 3.357, 2.657 e 2.708 (5,6, 7,2 e 6,6 MR$) em
@@ -488,7 +525,8 @@ livres (`livres_<tabela>`) e nos cativos (`cativo_<tabela>`):
 | `regulacao` | Entrega item a item nas camadas BE, CVA e FIN, no layout de SP |
 | `regulacao_mr` | Entrega no formato do Mercado Receita (OPÇÃO LIVRE, LIVRE APE, GERAÇÃO, DISTRIBUIÇÃO; Detalhe APE ou fonte incentivada; Agente = acessante), colunas pelo `tbl/de_para_pxq_mr.csv` |
 | `conferencia_informe` | Energia e receita por classe, P × Q × Informe de Gestão |
-| `controle` | Uma linha: totais dos blocos, conferências, subsídio, Informe de Gestão (`CONFERENCIAS_OK`, `SUBSIDIO_OK`, `INFORME_OK`) |
+| `controle` | Uma linha: totais dos blocos, conferências, subsídio, Informe de Gestão (`CONFERENCIAS_OK`, `SUBSIDIO_OK`, `INFORME_OK`). Os nomes internos dos campos (`AJUSTE_1A_PASSADA_BRL`, `AJUSTE_2A_PASSADA_BRL`) foram mantidos: desconto de fonte incentivada e não explicado |
+| `por_fatura` | A base cliente a cliente (Passo 11): `livres_por_fatura.parquet` e `cativos_por_fatura.parquet` |
 
 O Excel sai só na consolidação (Passo 17), quando livres e cativos do mês estiverem processados.
 
@@ -527,7 +565,7 @@ nenhum deles tem item tarifário. `[Livres]` Outros recebe também a linha `OUTR
 # Inferências (livres e cativos)
 
 Uma inferência explica a receita de uma fatura com uma informação que a base não traz. Quando há inferência, a
-tarifa explica a receita: não há 2ª passada. O que a tarifa não explica vai para a aba `Docs 2a passada` da lista
+tarifa explica a receita: não há não explicado. O que a tarifa não explica vai para a aba `Docs não explicado` da lista
 de exceções. A inferência fica aberta no P × Q, na coluna `Inferência`, e cada uma é de um de dois tipos:
 
 | Tipo | O que é | Onde aparece |
@@ -544,13 +582,13 @@ das listas de exceções; texto igual ao da coluna `Inferência`):
 
 | Processo | Inferência | Tipo | O que significa | Como é identificada |
 |---|---|---|---|---|
-| Livres | Fonte incentivada reconhecida pela tarifa | Regra de faturamento | Cliente livre de fonte incentivada, com desconto no fio (TUSD) de 50% ou 100%. | Tarifa de demanda cobrada abaixo da TUSD cheia da chave (desconto acima de 2%); o percentual sai da própria tarifa. O desconto entra na 1ª passada. |
+| Livres | Fonte incentivada reconhecida pela tarifa | Regra de faturamento | Cliente livre de fonte incentivada, com desconto no fio (TUSD) de 50% ou 100%. | Tarifa de demanda cobrada abaixo da TUSD cheia da chave (desconto acima de 2%); o percentual sai da própria tarifa. O desconto entra no desconto de fonte incentivada. |
 | Livres | Desconto fora de 0%, 50% ou 100% | Regra de faturamento | Fonte incentivada com percentual de desconto diferente dos usuais (ex.: 20%, 30%, 40%). | Percentual calculado pela tarifa de demanda cobrada, confirmado pelo subsídio informado na base (SUBSCARFI). |
 | Livres | APE reconhecido pela tarifa | Regra de faturamento | Autoprodutor por equiparação (APE), isento de encargos. | Tarifa da energia fora ponta cobrada igual à tarifa APE da chave no PCAT (e diferente da do livre). |
 | Livres | Subclasse REVENDA lida como uso da distribuicao | Regra de faturamento | Outra distribuidora conectada à rede (subclasse REVENDA), faturada pelo uso da distribuição. | Tarifa cobrada igual à tarifa "Distribuição" do PCAT. |
 | Livres | Acessante identificado pela tarifa | A confirmar | Usina ou distribuidora acessante, cuja tarifa é publicada por acessante, identificada sem o cadastro. | Tarifa cobrada comparada com a de cada acessante do mesmo subgrupo, posto e unidade. Mais de um acessante pode ter a mesma tarifa (vale o primeiro em ordem alfabética): o valor não muda, mas o nome pode estar errado. |
 | Livres | Desconto de fonte incentivada inferido pela tarifa, sem subsidio informado na base | A confirmar | Desconto de fonte incentivada cobrado sem o subsídio correspondente informado na base. | Tarifa de demanda com desconto, mas sem SUBSCARFI na conta: ou falta o subsídio na base, ou o desconto foi concedido indevidamente. Detalhe: desconto pela tarifa em R$. |
-| Cativos | Vigencia do refaturamento identificada pela tarifa | Regra de faturamento | Refaturamento de conta de mês anterior, cobrado pela tarifa da época da conta original. | A base não traz a data da fatura original: vale a vigência cuja tarifa fica mais perto da receita, a 3%. Sem nenhuma, vigência do mês anterior e o documento vai para Docs 2a passada. |
+| Cativos | Vigencia do refaturamento identificada pela tarifa | Regra de faturamento | Refaturamento de conta de mês anterior, cobrado pela tarifa da época da conta original. | A base não traz a data da fatura original: vale a vigência cuja tarifa fica mais perto da receita, a 3%. Sem nenhuma, vigência do mês anterior e o documento vai para Docs não explicado. |
 | Cativos | Tarifa Social sem faixa gratuita | Regra de faturamento | Conta da Tarifa Social cobrada sem a faixa gratuita (toda a energia na Baixa Renda). | Entre os regimes possíveis da Tarifa Social, é o que explica a receita, a 3%. |
 | Cativos | GD classificado pela receita | Regra de faturamento | Conta de GD (geração distribuída) na classe GD I, II ou III informada pelo tipo de arquivo. | Valor da conta pelas regras do SCEE (Lei 14.300/2022) da classe bate com a receita, a 1%. |
 | Cativos | Consumo minimo inferido | Regra de faturamento | Conta de GD cobrada pelo custo de disponibilidade (30, 50 ou 100 kWh), maior que a energia da base. | Energia implícita pela receita igual a um dos mínimos, a 2%; a diferença é valorizada como consumo mínimo. |
@@ -559,7 +597,7 @@ das listas de exceções; texto igual ao da coluna `Inferência`):
 | Cativos | Energia compensada da GD II inferida pela receita (ate a energia injetada pela UC) | Regra de faturamento | Conta de GD II com a energia compensada (créditos da própria UC) fora da base: a receita traz o encargo da GD II sobre ela, a base só a energia consumida acima dos créditos. | Nenhuma regra explica e a receita fica acima da energia da base; energia compensada = excesso ÷ encargo da GD II, até a energia injetada no mês pela própria UC. Regra conferida em 12 faturas do CE (out/2026). |
 | Cativos | Energia compensada da GD II inferida pela receita (creditos de outra UC) | A confirmar | Conta de GD II com créditos de outra UC (ou do saldo) fora da base: a receita traz o encargo da GD II sobre a energia compensada, que a base não informa. | Como a anterior, mas sem campo na base que limite a energia compensada; a receita é explicada por construção. Confirmar com a quantidade compensada da fatura. |
 | Cativos | Demanda faturada pela tarifa de geracao (cadastro em outra chave) | A confirmar | Cliente cadastrado numa chave de consumo (ex.: A4 Verde) com a demanda cobrada pela tarifa de geração (TUSDg) do mesmo subgrupo: erro de cadastro ou de cobrança. | Tarifa de demanda cobrada (receita ÷ demanda) fora de 3% da tarifa da chave e a 1% da TUSDg do subgrupo; a demanda é valorizada pela chave de geração. |
-| Cativos | TOI/CNR identificado pelo valor fixo da inspecao | Regra de faturamento | Fatura complementar de consumo não registrado (CNR), emitida após o Termo de Ocorrência e Inspeção (TOI; REN 1.000/2021, art. 595), que traz o custo administrativo da inspeção. Sai da valorização pela tarifa, do ajuste da Tarifa Social e da 2ª passada: a receita vai para a linha CNR do P × Q. | Resíduo do total faturado (depois das receitas de energia e demanda, da bandeira e dos tributos) igual, a R$ 0,01, a um valor do custo administrativo de inspeção (item XVI da Tabela 5 das REH, tbl/servicos_cobraveis.csv) da distribuidora, em qualquer ligação. TOI de inspeção anterior a 2025 não é identificado. |
+| Cativos | TOI/CNR identificado pelo valor fixo da inspecao | Regra de faturamento | Fatura complementar de consumo não registrado (CNR), emitida após o Termo de Ocorrência e Inspeção (TOI; REN 1.000/2021, art. 595), que traz o custo administrativo da inspeção. Sai da valorização pela tarifa, do desconto da Tarifa Social e do não explicado: a receita vai para a linha CNR do P × Q. | Resíduo do total faturado (depois das receitas de energia e demanda, da bandeira e dos tributos) igual, a R$ 0,01, a um valor do custo administrativo de inspeção (item XVI da Tabela 5 das REH, tbl/servicos_cobraveis.csv) da distribuidora, em qualquer ligação. TOI de inspeção anterior a 2025 não é identificado. |
 
 Inferência nova entra primeiro no catálogo; o processo avisa quando escreve uma inferência fora dele ou quando a
 lista de inferências a confirmar diverge do catálogo.

@@ -52,6 +52,7 @@ if len(sys.argv) >= 3 and not sys.argv[1].startswith("-"):
     UF, REF = sys.argv[1].upper(), sys.argv[2]
 
 BASE = ROOT / "CE_RJ" / "FAT"
+sys.path.insert(0, str(BASE / "3-Py" / "lib"))
 DIR_PARQUET = BASE / "1-Entrega" / "parquet" / f"{UF}_{REF}"
 DIR_PXQ = BASE / "1-Entrega" / "pxq"
 DIR_REG = BASE / "1-Entrega" / "pxq_regulacao"
@@ -128,6 +129,45 @@ if not (comp["Chave"].fillna("").equals(be["Chave"].fillna(""))
     raise ValueError("Componentes e Componentes_BE fora da mesma ordem de linhas")
 
 # %% [markdown]
+# ### Base cliente a cliente: a consolidacao e a soma dela
+#
+# A base unica (`livres_por_fatura.parquet` e `cativos_por_fatura.parquet`, mesmo layout, decisao de 14/12/2026) e a
+# fonte: as tabelas por grupo usadas abaixo sao a soma dela. Bloqueio: a soma da base de cada processo tem de
+# reproduzir o total faturado (livres) ou a soma das receitas (cativos) e, nas linhas tarifaveis, a receita, as
+# quantidades e cada item do `regulacao_mr` (diferenca ate R$ 0,01). Leitura em lotes, so das colunas somadas.
+
+# %%
+import pyarrow.parquet as pq
+import base_por_fatura as bpf
+
+REF_BASE = {"livres": "TOTAL_FAT_BRL", "cativo": "RECEITA_BASE_BRL"}
+for proc, nome in (("livres", "Livres"), ("cativo", "Cativos")):
+    arq = DIR_PARQUET / bpf.ARQUIVO[nome]
+    if not arq.exists():
+        raise SystemExit(f"CONSOLIDACAO BLOQUEADA ({UF} {REF}): falta {arq.name} (rodar o processo de {nome} de novo)")
+    rmr = dados[(proc, "regulacao_mr")]
+    itens = [c for c in rmr.columns if c not in ["Source", "Distribuidora"] + bpf.DIMENSOES + bpf.QUANTIDADES
+             + ["RECEITA DE FORNECIMENTO", "Total com Tar de aplicação"]]
+    pf = pq.ParquetFile(arq)
+    faltam = [c for c in itens if c not in pf.schema_arrow.names]
+    if faltam:
+        raise SystemExit(f"CONSOLIDACAO BLOQUEADA ({UF} {REF}): {arq.name} sem as colunas {faltam}")
+    soma_tar, soma_tudo = pd.Series(0.0, index=bpf.QUANTIDADES + [bpf.RECEITA] + itens), 0.0
+    for lote in pf.iter_batches(batch_size=500_000, columns=["Tipo de linha"] + list(soma_tar.index)):
+        x = lote.to_pandas()
+        soma_tudo += x[bpf.RECEITA].sum()
+        soma_tar += x.loc[x["Tipo de linha"] == bpf.TARIFAVEL, soma_tar.index].sum()
+    dif = {"base inteira x " + REF_BASE[proc]: soma_tudo - float(dados[(proc, "controle")].iloc[0][REF_BASE[proc]])}
+    dif.update({f"tarifaveis: {c}": soma_tar[c] - rmr[c if c != bpf.RECEITA else "RECEITA DE FORNECIMENTO"].sum()
+                for c in soma_tar.index})
+    pior = max(dif, key=lambda k: abs(dif[k]))
+    print(f"{arq.name}: {pf.metadata.num_rows:,} linhas | receita {soma_tudo / MR:,.2f} MR$ | maior diferenca "
+          f"({pior}) {dif[pior]:,.6f}")
+    if abs(dif[pior]) > 0.01:
+        raise SystemExit(f"CONSOLIDACAO BLOQUEADA ({UF} {REF}): {arq.name} nao soma as tabelas do processo "
+                         f"({pior}: {dif[pior]:,.2f} R$)")
+
+# %% [markdown]
 # ### Quadro-resumo (README, secao 5.1): do valor pela tarifa ao valor faturado
 #
 # Linhas tarifaveis (`Tarifável? = SIM`) de cada processo. (h) e o residuo sem item tarifario (receita menos o
@@ -142,13 +182,13 @@ ITENS_QUADRO = [
     ("(d) Tarifa Social (faixa gratuita)", "d"),
     ("(d') Irrigação e aquicultura (horário reservado)", "d2"),
     ("(e) Isenção APE", "e"),
-    ("(f) Fonte incentivada (1ª passada)", "f"),
-    ("(g) 2ª passada, líquida", "g"),
+    ("(f) Fonte incentivada", "f"),
+    ("(g) Não explicado, líquido", "g"),
     ("(h) Resíduo sem item tarifário", "h"),
-    ("(i) 2ª passada, bruta", "i"),
+    ("(i) Não explicado, bruto (soma dos módulos)", "i"),
 ]
-COLS_AJ = {"d": "Ajuste Tarifa Social (R$)", "d2": "Ajuste irrigação e aquicultura (R$)",
-           "e": "Ajuste regime APE (R$)", "f": "Ajuste 1ª passada (R$)", "g": "Ajuste 2ª passada (R$)"}
+COLS_AJ = {"d": "Desconto Tarifa Social (R$)", "d2": "Desconto irrigação e aquicultura (R$)",
+           "e": "Isenção autoprodutor – APE (R$)", "f": "Desconto fonte incentivada (R$)", "g": "Não explicado (R$)"}
 
 
 def quadro(df):
@@ -192,7 +232,7 @@ LEIA_ME = [
     ("Componentes", "Uma linha por grupo (chave tarifária x classe x operação x tipo de faturamento), livres e cativos "
                     "empilhados (coluna Source). \"[1] <item>\": bloco 1 (tarifa homologada) na TA; \"[2] <item>\": bloco 2 "
                     "(entrega, fecha na receita); \"[2] Total TA/BE/CVA/FIN\"; colunas de ajuste (Tarifa Social, irrigação e "
-                    "aquicultura, APE, 1ª e 2ª passadas); \"Tipo de mercado (MR)\" e \"Inferência\"; energia sobre a qual a "
+                    "aquicultura, APE, fonte incentivada e não explicado); \"Tipo de mercado (MR)\" e \"Inferência\"; energia sobre a qual a "
                     "TUSD e a TE são devidas.", "Layout Receita Faturada; checks Bl1 x Bl2 e contra o Mercado Receita"),
     ("Componentes_BE", "Mesmas linhas e colunas de Componentes, na base econômica (BE), com os totais por camada dos dois "
                        "blocos.", "Layout Receita Faturada"),
